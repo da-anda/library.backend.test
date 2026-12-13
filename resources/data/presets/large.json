@@ -1,0 +1,4 @@
+{
+  "generate": {"movies": 500, "tvshows": 40, "seasons": 3, "episodes": 12, "musicvideos": 150,
+               "artists": 60, "albums": 4, "songs": 10}
+}

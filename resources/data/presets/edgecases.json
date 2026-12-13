@@ -1,0 +1,46 @@
+{
+  "movies": [
+    {"id": "x1", "title": "Ünïcödé Fïlm – 日本語", "year": 1999, "genres": ["Sci-Fi & Fantasy"],
+     "directors": ["Zoë Ä. Director"], "studios": ["A/B Studios"], "countries": ["Côte d'Ivoire"],
+     "dateadded": "2026-12-01 10:00:00"},
+    {"id": "x2", "title": "Movie without year or genre", "dateadded": "2026-11-01 10:00:00"},
+    {"id": "x3", "title": "50% #Hash ?Question", "year": 2020, "genres": ["Drama"],
+     "tags": ["100%", "a/b", "q?x"], "dateadded": "2026-11-15 10:00:00"},
+    {"id": "x4", "title": "Same name, other person", "year": 2021, "genres": ["Drama"],
+     "directors": ["John Smith"], "cast": ["John Smith"], "dateadded": "2026-11-16 10:00:00"},
+    {"id": "x5", "title": "A very long title that goes on and on to see how the skin truncates it when it doesn't fit", "year": 2022,
+     "genres": ["Drama"], "set": "cx", "dateadded": "2026-11-17 10:00:00"},
+    {"id": "x6", "title": "Only movie of its set", "year": 2023, "genres": ["drama"], "set": "cx2",
+     "dateadded": "2026-11-18 10:00:00"}
+  ],
+  "sets": {"cx": "Set / with slash", "cx2": "Set with one movie"},
+  "tvshows": [
+    {"id": "sx1", "title": "Show without seasons", "year": 2001, "genres": ["Drama"], "seasons": []},
+    {"id": "sx2", "title": "Show with specials", "year": 2005, "genres": ["Comedy"],
+     "seasons": [
+       {"id": "sx2-0", "season": 0, "episodes": [
+         {"id": "ex1", "episode": 1, "title": "Special", "dateadded": "2026-11-20 10:00:00"}]},
+       {"id": "sx2-1", "season": 1, "episodes": [
+         {"id": "ex2", "episode": 1, "title": "Episode with a ?/# title",
+          "dateadded": "2026-11-21 10:00:00"}]}]}
+  ],
+  "musicvideos": [
+    {"id": "vx1", "title": "Video by AC/DC-like artist", "artists": ["AC/DC Tribute"],
+     "year": 1990, "genres": ["Rock"], "dateadded": "2026-11-22 10:00:00"},
+    {"id": "vx2", "title": "Video with two artists", "artists": ["Ann", "Ben"],
+     "dateadded": "2026-11-23 10:00:00"}
+  ],
+  "music": {
+    "artists": [
+      {"id": "ax1", "name": "AC/DC Tribute", "genres": ["Rock"]},
+      {"id": "ax2", "name": "Artist without albums"}
+    ],
+    "albums": [
+      {"id": "alx1", "title": "Album without songs", "artist": "ax1", "year": 1991,
+       "dateadded": "2026-11-24 10:00:00", "songs": []},
+      {"id": "alx2", "title": "Album: 100% /slashes/", "artist": "ax1",
+       "dateadded": "2026-11-25 10:00:00",
+       "songs": [{"id": "tx1", "title": "Track without duration", "track": 1}]}
+    ]
+  }
+}

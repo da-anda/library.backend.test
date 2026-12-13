@@ -1,0 +1,87 @@
+# Kodi Media Center language file
+# Addon Name: Test library backend
+# Addon id: library.backend.test
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en_GB\n"
+
+msgctxt "#30000"
+msgid "Content"
+msgstr ""
+
+msgctxt "#30001"
+msgid "Preset"
+msgstr ""
+
+msgctxt "#30002"
+msgid "The content the backend serves. Standard: a few items of every media type with varied play state. Large: generated content for paging and performance. Edge cases: unusual names and missing data. Empty: a server without content."
+msgstr ""
+
+msgctxt "#30003"
+msgid "Dataset file"
+msgstr ""
+
+msgctxt "#30004"
+msgid "A JSON file in the format of the presets (see resources/lib/dataset.py)."
+msgstr ""
+
+msgctxt "#30005"
+msgid "Media types served"
+msgstr ""
+
+msgctxt "#30010"
+msgid "Standard"
+msgstr ""
+
+msgctxt "#30011"
+msgid "Large"
+msgstr ""
+
+msgctxt "#30012"
+msgid "Edge cases"
+msgstr ""
+
+msgctxt "#30013"
+msgid "Empty"
+msgstr ""
+
+msgctxt "#30014"
+msgid "Custom file"
+msgstr ""
+
+msgctxt "#30020"
+msgid "Movies"
+msgstr ""
+
+msgctxt "#30021"
+msgid "TV shows"
+msgstr ""
+
+msgctxt "#30022"
+msgid "Music videos"
+msgstr ""
+
+msgctxt "#30023"
+msgid "Music"
+msgstr ""
+
+msgctxt "#30030"
+msgid "Writes"
+msgstr ""
+
+msgctxt "#30031"
+msgid "Fail every write"
+msgstr ""
+
+msgctxt "#30032"
+msgid "Refuses to store play state, as a server that is down would, to test how Kodi reports it."
+msgstr ""
+
+msgctxt "#30033"
+msgid "Offline"
+msgstr ""
+
+msgctxt "#30034"
+msgid "Reports the backend offline, as when its server can't be reached; Kodi shows it unavailable and asks it nothing."
+msgstr ""

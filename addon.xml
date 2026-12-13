@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="library.backend.test" name="Test library backend" version="2.16.0" provider-name="test">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+  </requires>
+  <extension point="kodi.library.backend" content="movies tvshows musicvideos music">
+    <capability type="playstate"/>
+    <capability type="userrating"/>
+    <capability type="chooseart" upload="true" addarttype="true"/>
+    <capability type="editdetails"/>
+    <capability type="refresh"/>
+    <capability type="delete"/>
+  </extension>
+  <extension point="xbmc.service" library="service.py"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">A library backend serving preset test content, offline</summary>
+    <description lang="en_GB">Serves movies, TV shows, music videos and music from a preset or a JSON file of your own, and answers Kodi's queries, sorting and paging as a media server would. The settings pick the preset and the media types it serves.</description>
+    <platform>all</platform>
+  </extension>
+</addon>

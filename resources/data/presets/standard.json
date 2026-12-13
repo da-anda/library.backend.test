@@ -1,0 +1,120 @@
+{
+  "movies": [
+    {"id": "m1", "title": "Backend Movie One", "year": 2001, "genres": ["Drama"],
+     "directors": ["Ada Director"], "writers": ["Wes Writer"],
+     "cast": ["Bob Actor", "Ada Director"], "studios": ["North Studio"], "countries": ["Norway"],
+     "tags": ["backend"], "dateadded": "2026-11-28 20:15:00", "playcount": 1,
+     "lastplayed": "2026-12-01 21:00:00", "rating": 7.4, "duration": 5880,
+     "originaltitle": "Film Nummer Én", "tagline": "Everything starts somewhere.",
+     "plot": "A director returns to the town of her first film and finds the crew never left.",
+     "outline": "A director returns to her first film's town.", "mpaa": "PG-13",
+     "premiered": "2001-03-16", "votes": 12345, "uniqueids": {"imdb": "tt0000001", "tmdb": "1001"},
+     "roles": {"Bob Actor": "The Mayor", "Ada Director": "Herself"},
+     "trailer": "https://example.invalid/trailer-m1.mp4", "streams": {"video": {"width": 3840,
+     "height": 2160, "aspect": 2.39, "codec": "hevc", "hdrtype": "hdr10"}, "audio": [{"channels": 6,
+     "codec": "eac3", "language": "eng"}, {"channels": 2, "codec": "aac", "language": "deu"}],
+     "subtitles": ["eng", "deu"]}},
+    {"id": "m2", "title": "Backend Movie Two", "year": 2002, "genres": ["Comedy", "Drama"],
+     "directors": ["Cy Director"], "cast": ["Bob Actor"], "studios": ["North Studio"],
+     "countries": ["Sweden"], "set": "c1", "dateadded": "2026-12-03 18:00:00",
+     "resume": [1800, 6000], "lastplayed": "2026-12-05 22:10:00", "rating": 6.1, "duration": 6000,
+     "plot": "Two friends try to open a restaurant in a town without customers.", "mpaa": "PG",
+     "streams": {"video": {"width": 1920, "height": 1080, "aspect": 1.78, "codec": "h264"}}},
+    {"id": "m3", "title": "Backend Movie Three", "year": 2002, "genres": ["Comedy"],
+     "directors": ["Cy Director"], "studios": ["South Pictures"], "countries": ["Sweden"],
+     "set": "c1", "dateadded": "2026-12-06 09:30:00", "rating": 5.8, "duration": 5400},
+    {"id": "m4", "title": "Backend Movie Four", "year": 2019, "genres": ["Science Fiction"],
+     "directors": ["Ada Director"], "writers": ["Wes Writer"], "cast": ["Dee Actress"],
+     "studios": ["South Pictures"], "countries": ["Norway"], "tags": ["backend", "space"],
+     "dateadded": "2026-10-02 10:00:00", "playcount": 2, "lastplayed": "2026-11-20 20:00:00",
+     "rating": 8.2, "duration": 7200},
+    {"id": "m5", "title": "Backend Movie Five", "dateadded": "2026-12-07 08:00:00"}
+  ],
+  "sets": {"c1": "Backend Collection"},
+  "tvshows": [
+    {"id": "s1", "title": "Backend Show", "year": 2010, "genres": ["Drama"],
+     "studios": ["Backend Network"], "cast": ["Bob Actor", "Fay Actress"],
+     "originaltitle": "Backend Showen", "plot": "A family runs the last ferry between two islands.",
+     "status": "Ended", "premiered": "2010-01-04", "mpaa": "TV-14", "rating": 8.1, "votes": 4321,
+     "uniqueids": {"tvdb": "70001", "imdb": "tt0000101"}, "roles": {"Bob Actor": "Captain Berg",
+     "Fay Actress": "Ingrid Berg"}, "seasons": [
+      {"id": "se1", "season": 1, "plot": "The family takes over the ferry.", "episodes": [
+        {"id": "e1", "episode": 1, "title": "Pilot", "firstaired": "2010-01-04",
+         "dateadded": "2026-11-01 12:00:00", "playcount": 1, "lastplayed": "2026-11-30 20:00:00",
+         "directors": ["Ada Director"], "plot": "The old captain retires and hands over the ferry.",
+         "writers": ["Wes Writer"], "rating": 7.9, "votes": 812, "duration": 2700,
+         "uniqueids": {"tvdb": "700011"}, "mpaa": "TV-14", "originaltitle": "Piloten",
+         "streams": {"video": {"width": 3840, "height": 2160, "aspect": 2.39, "codec": "hevc",
+         "hdrtype": "hdr10"}, "audio": [{"channels": 6, "codec": "eac3", "language": "eng"},
+         {"channels": 2, "codec": "aac", "language": "deu"}], "subtitles": ["eng", "deu"]}},
+        {"id": "e2", "episode": 2, "title": "Second", "firstaired": "2010-01-11",
+         "dateadded": "2026-11-01 12:00:00", "resume": [600, 2700],
+         "lastplayed": "2026-12-02 20:00:00", "plot": "The first storm of the season.",
+         "streams": {"video": {"width": 1920, "height": 1080, "aspect": 1.78, "codec": "h264"}}}]},
+      {"id": "se2", "season": 2, "plot": "A second ferry company arrives.",
+       "title": "The Second Crossing", "episodes": [
+        {"id": "e3", "episode": 1, "title": "Return", "firstaired": "2011-01-03",
+         "dateadded": "2026-12-04 07:00:00"},
+        {"id": "e4", "episode": 2, "title": "Finale", "firstaired": "2011-01-10",
+         "dateadded": "2026-12-04 07:00:00"}]}]},
+    {"id": "s2", "title": "Backend Comedy Hour", "seasons": [
+      {"id": "se3", "season": 1, "episodes": [
+        {"id": "e5", "episode": 1, "title": "Opening Night", "firstaired": "2021-05-01",
+         "dateadded": "2026-09-15 12:00:00", "playcount": 1, "lastplayed": "2026-09-20 21:00:00"},
+        {"id": "e6", "episode": 2, "title": "Encore", "dateadded": "2026-09-15 12:00:00",
+         "playcount": 1, "lastplayed": "2026-09-21 21:00:00"}]}]}
+  ],
+  "musicvideos": [
+    {"id": "v1", "title": "Backend Song Video", "artists": ["The Backends"], "album": "First Light",
+     "year": 2015, "genres": ["Rock"], "directors": ["Vic Videodirector"],
+     "studios": ["Loud Records"], "dateadded": "2026-11-10 12:00:00",
+     "plot": "The band plays on a rooftop at dawn.", "premiered": "2015-05-01", "rating": 7.5,
+     "votes": 230, "duration": 245, "streams": {"video": {"width": 1920, "height": 1080,
+     "aspect": 1.78, "codec": "h264"}, "audio": [{"channels": 2, "codec": "aac",
+     "language": "eng"}]}},
+    {"id": "v2", "title": "Another Video", "artists": ["The Backends"], "album": "Second Wave",
+     "year": 2018, "genres": ["Rock", "Pop"], "directors": ["Vic Videodirector"],
+     "studios": ["Loud Records"], "dateadded": "2026-12-05 12:00:00", "playcount": 1,
+     "lastplayed": "2026-12-06 19:00:00", "plot": "Filmed in one take on a beach.",
+     "streams": {"video": {"width": 1920, "height": 1080, "aspect": 1.78, "codec": "h264"}}},
+    {"id": "v3", "title": "Quiet Video", "artists": ["Solo Singer"],
+     "dateadded": "2026-08-01 12:00:00"}
+  ],
+  "music": {
+    "artists": [
+      {"id": "a1", "name": "The Backends", "genres": ["Rock"],
+       "properties": {"Artist_Description": "A rock band from Bergen, known for recording live.",
+       "Artist_Type": "Group", "Artist_Sortname": "Backends, The", "Artist_Formed": "2012",
+       "Artist_Disbanded": "2023", "Artist_YearsActive": "2012 - 2023", "Artist_Genre": "Rock",
+       "Artist_Style": "Indie Rock / Garage Rock", "Artist_Mood": "Energetic / Loud",
+       "Artist_Instrument": "Guitar / Bass / Drums / Vocals",
+       "Artist_Disambiguation": "Norwegian rock band"}},
+      {"id": "a2", "name": "Solo Singer"}
+    ],
+    "albums": [
+      {"id": "al1", "title": "First Light", "artist": "a1", "year": 2015, "genres": ["Rock"],
+       "review": "The band's first album, recorded live in one night.",
+       "dateadded": "2026-10-20 12:00:00", "playcount": 3, "lastplayed": "2026-12-01 08:00:00",
+       "releasedate": "2015-04-17", "comment": "Recorded at Studio Nord.",
+       "properties": {"Album_Mood": "Energetic", "Album_Style": "Garage Rock",
+       "Album_Theme": "Night / City", "Album_Type": "Album", "Album_Label": "Loud Records",
+       "Album_Rating": "8.4", "Album_Votes": "57", "Album_ReleaseType": "album"}, "songs": [
+        {"id": "t1", "title": "Opening", "track": 1, "duration": 201, "playcount": 3,
+         "comment": "First take.", "lyrics": "Here comes the light,\nfirst of the night.",
+         "rating": 4.0, "disc": 1, "releasedate": "2015-04-17"},
+        {"id": "t2", "title": "Backend Song", "track": 2, "duration": 245, "playcount": 3},
+        {"id": "t3", "title": "Closing", "track": 3, "duration": 188, "playcount": 2}]},
+      {"id": "al2", "title": "Second Wave", "artist": "a1", "year": 2018, "genres": ["Rock", "Pop"],
+       "dateadded": "2026-12-05 12:00:00", "properties": {"Album_Label": "Loud Records",
+       "Album_Style": "Indie Rock"}, "songs": [
+        {"id": "t4", "title": "Another Song", "track": 1, "duration": 233,
+         "comment": "Single version."},
+        {"id": "t5", "title": "Wave", "track": 2, "duration": 260}]},
+      {"id": "al3", "title": "Quiet Hours", "artist": "a2", "dateadded": "2026-08-01 12:00:00",
+       "songs": [
+        {"id": "t6", "title": "Quiet Song", "track": 1},
+        {"id": "t7", "title": "Late", "track": 2, "duration": 221}]}
+    ]
+  },
+  "setdetails": {"c1": {"plot": "Both comedies about the small Swedish town and its people."}}
+}

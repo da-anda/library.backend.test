@@ -1,0 +1,298 @@
+"""Answers Kodi's listing requests from a dataset, as a media server would."""
+import kodilibrary
+import xbmc
+
+from dataset import slug
+from query import Query, Unsupported, arrange
+
+# The entries of each media type a request can be "of"
+ITEM_TYPES = ('movie', 'tvshow', 'season', 'episode', 'musicvideo', 'artist', 'album', 'song')
+
+# The field of an entry a value kind reads; a person's role picks its field
+VALUE_FIELDS = {'genre': 'genres', 'studio': 'studios', 'country': 'countries', 'tag': 'tags'}
+ROLE_FIELDS = {'actor': 'cast', 'director': 'directors', 'writer': 'writers',
+               'artist': 'artists'}
+# Fields of an entry and the info tag setters they go to, beyond those every item has
+VIDEO_DETAILS = {'plot': 'setPlot', 'outline': 'setPlotOutline', 'tagline': 'setTagLine',
+                 'mpaa': 'setMpaa', 'premiered': 'setPremiered',
+                 'originaltitle': 'setOriginalTitle', 'status': 'setTvShowStatus',
+                 'trailer': 'setTrailer'}
+MUSIC_DETAILS = {'comment': 'setComment', 'lyrics': 'setLyrics', 'rating': 'setRating',
+                 'releasedate': 'setReleaseDate', 'disc': 'setDisc'}
+
+# Kodi's media type of a value item; people and years have none
+VALUE_TYPES = {'genre': 'genre', 'studio': 'studio', 'country': 'country', 'tag': 'tag'}
+
+
+def _entries(data, media_type):
+    return {
+        'movie': data.movies, 'tvshow': data.tvshows, 'season': data.seasons,
+        'episode': data.episodes, 'musicvideo': data.musicvideos, 'artist': data.artists,
+        'album': data.albums, 'song': data.songs,
+    }.get(media_type, [])
+
+
+def _people(entry, role):
+    if role:
+        return entry.get(ROLE_FIELDS.get(role, ''), [])
+    return [p for field in ROLE_FIELDS.values() for p in entry.get(field, [])]
+
+
+def _with_value(entries, kind, value_id, role=''):
+    """The entries having a value: a genre, a year, a person, ..."""
+    if kind == 'year':
+        return [e for e in entries if str(e.get('year')) == value_id]
+    if kind == 'person':
+        return [e for e in entries if any(slug(p) == value_id for p in _people(e, role))]
+    if kind == 'set':
+        return [e for e in entries if e.get('set') == value_id]
+    field = VALUE_FIELDS.get(kind)
+    return [e for e in entries if field and any(slug(v) == value_id for v in e.get(field, []))]
+
+
+def _children(data, parent_type, parent_id):
+    """A node's children: a show's seasons, a season's episodes, a set's movies, ..."""
+    if parent_type == 'tvshow':
+        return 'season', [s for s in data.seasons if s['show'] == parent_id]
+    if parent_type == 'season':
+        return 'episode', [e for e in data.episodes if e['seasonid'] == parent_id]
+    if parent_type == 'set':
+        return 'movie', [m for m in data.movies if m.get('set') == parent_id]
+    if parent_type == 'artist':
+        return 'album', [a for a in data.albums if a.get('artist') == parent_id]
+    if parent_type == 'album':
+        return 'song', [s for s in data.songs if s['albumid'] == parent_id]
+    return None, []
+
+
+def _values(entries, kind, role, sets):
+    """The values of a kind the entries have, as (id, label, media type), by label. Values differing
+    in case only are one, spelled as first seen."""
+    found = {}
+    for entry in entries:
+        if kind == 'year':
+            if entry.get('year'):
+                found.setdefault(str(entry['year']), (str(entry['year']), ''))
+        elif kind == 'person':
+            for person in _people(entry, role):
+                found.setdefault(slug(person), (person, ''))
+        elif kind == 'set':
+            if entry.get('set') in sets:
+                found.setdefault(entry['set'], (sets[entry['set']], 'set'))
+        elif kind in VALUE_FIELDS:
+            for value in entry.get(VALUE_FIELDS[kind], []):
+                found.setdefault(slug(value), (value, VALUE_TYPES[kind]))
+    return sorted(((i, label, t) for i, (label, t) in found.items()), key=lambda v: v[1].lower())
+
+
+def _video_item(entry, media_type, state, details=()):
+    item = kodilibrary.Item(entry['id'], media_type)
+    title = entry.get('title') or f'Season {entry.get("season")}'
+    item.setLabel(title)
+    tag = item.getVideoInfoTag()
+    tag.setTitle(title)
+    if entry.get('sorttitle'):
+        tag.setSortTitle(entry['sorttitle'])
+    if entry.get('year'):
+        tag.setYear(entry['year'])
+    tag.setGenres(entry.get('genres', []))
+    tag.setDirectors(entry.get('directors', []))
+    tag.setWriters(entry.get('writers', []))
+    tag.setStudios(entry.get('studios', []))
+    tag.setCountries(entry.get('countries', []))
+    tag.setTags(entry.get('tags', []))
+    roles = entry.get('roles', {})
+    tag.setCast([xbmc.Actor(name, roles.get(name, '')) for name in entry.get('cast', [])])
+    if entry.get('setname'):
+        tag.setSet(entry['setname'])
+    if entry.get('artists'):
+        tag.setArtists(entry['artists'])
+    if entry.get('album'):
+        tag.setAlbum(entry['album'])
+    if entry.get('tvshow'):
+        tag.setTvShowTitle(entry['tvshow'])
+    if 'season' in entry:
+        tag.setSeason(entry['season'])
+    if 'episode' in entry:
+        tag.setEpisode(entry['episode'])
+    if entry.get('firstaired'):
+        tag.setFirstAired(entry['firstaired'])
+    if entry.get('duration'):
+        tag.setDuration(entry['duration'])
+    if entry.get('rating'):
+        tag.setRating(entry['rating'], entry.get('votes', 0), 'default', True)
+    for field, setter in VIDEO_DETAILS.items():
+        if entry.get(field):
+            getattr(tag, setter)(entry[field])
+    if entry.get('uniqueids'):
+        tag.setUniqueIDs(entry['uniqueids'], next(iter(entry['uniqueids'])))
+    if 'streamdetails' in details:
+        _add_streams(tag, entry)
+    if entry.get('dateadded'):
+        tag.setDateAdded(entry['dateadded'])
+    if entry.get('lastplayed'):
+        tag.setLastPlayed(entry['lastplayed'])
+    tag.setPlaycount(entry.get('playcount', 0))
+    if entry.get('resume'):
+        tag.setResumePoint(*entry['resume'])
+    if entry.get('userrating'):
+        tag.setUserRating(entry['userrating'])
+    if media_type == 'season':
+        # Seasons are watched through their episodes, but not rated
+        item.setCapabilities(['playstate', 'chooseart', 'refresh'])
+    if media_type == 'tvshow':
+        item.setProperty('TotalEpisodes', str(entry['numepisodes']))
+        item.setProperty('WatchedEpisodes', str(entry['numwatched']))
+        item.setProperty('UnWatchedEpisodes', str(entry['numepisodes'] - entry['numwatched']))
+    _apply_state(item, media_type, entry, state)
+    return item
+
+
+def _add_streams(tag, entry):
+    """The entry's streams, as a server sends them when asked for stream details."""
+    streams = entry.get('streams', {})
+    if streams.get('video'):
+        video = streams['video']
+        tag.addVideoStream(xbmc.VideoStreamDetail(
+            video.get('width', 0), video.get('height', 0), video.get('aspect', 0.0),
+            entry.get('duration', 0), video.get('codec', ''), '', '', video.get('hdrtype', '')))
+    for audio in streams.get('audio', []):
+        tag.addAudioStream(xbmc.AudioStreamDetail(audio.get('channels', -1), audio.get('codec', ''),
+                                                  audio.get('language', '')))
+    for language in streams.get('subtitles', []):
+        tag.addSubtitleStream(xbmc.SubtitleStreamDetail(language))
+
+
+def _music_item(entry, media_type, state, details=()):
+    item = kodilibrary.Item(entry['id'], media_type)
+    label = entry.get('title') or entry.get('name', '')
+    item.setLabel(label)
+    tag = item.getMusicInfoTag()
+    if media_type == 'artist':
+        tag.setArtist(label)
+    else:
+        tag.setTitle(label)
+        tag.setArtist(' / '.join(entry.get('artists', [])))
+        tag.setAlbumArtist(' / '.join(entry.get('artists', [])))
+        tag.setAlbum(entry.get('album') or label)
+    tag.setGenres(entry.get('genres', []))
+    if entry.get('year'):
+        tag.setYear(entry['year'])
+    if entry.get('track'):
+        tag.setTrack(entry['track'])
+    if entry.get('duration'):
+        tag.setDuration(entry['duration'])
+    if entry.get('lastplayed'):
+        tag.setLastPlayed(entry['lastplayed'])
+    tag.setPlayCount(entry.get('playcount', 0))
+    if entry.get('userrating'):
+        tag.setUserRating(entry['userrating'])
+    if entry.get('review'):
+        item.setProperty('Album_Description', entry['review'])
+    for field, setter in MUSIC_DETAILS.items():
+        if entry.get(field):
+            getattr(tag, setter)(entry[field])
+    for name, value in entry.get('properties', {}).items():
+        item.setProperty(name, value)
+    _apply_state(item, media_type, entry, state)
+    return item
+
+
+def _holders(entry, media_type):
+    """The ids of the items holding an entry, by their type."""
+    return {'episode': {'season': entry.get('seasonid'), 'tvshow': entry.get('show')},
+            'season': {'tvshow': entry.get('show')},
+            'movie': {'set': entry.get('set')},
+            'song': {'album': entry.get('albumid'), 'artist': entry.get('artistid')},
+            'album': {'artist': entry.get('artist')}}.get(media_type, {})
+
+
+def _apply_state(item, media_type, entry, state):
+    """What Kodi stored (state.json) besides what Dataset.with_state() applies: the chosen art, and
+    that of the items holding the entry as "<holder type>.<art type>", as servers send it."""
+    art = {}
+    for holder_type, holder_id in _holders(entry, media_type).items():
+        for art_type, url in state.get(holder_id, {}).get('art', {}).items() if holder_id else []:
+            art[f'{holder_type}.{art_type}'] = url
+    art.update(state.get(entry['id'], {}).get('art', {}))
+    if art:
+        item.setArt(art)
+
+
+def _value_item(value_id, label, media_type, details=None):
+    item = kodilibrary.Item(value_id, media_type)
+    item.setLabel(label)
+    if details and details.get('plot'):
+        tag = item.getVideoInfoTag()
+        tag.setTitle(label)
+        tag.setPlot(details['plot'])
+    return item
+
+
+def answer(data, request, state):
+    """Adds the request's items to it, or refuses it. Returns a short description for the log."""
+    kind = request.getKind()
+    of = request.getMediaType()
+    role = request.getRole()
+    parent = request.getParent()
+    try:
+        query = Query(request.getQuery())
+    except Unsupported as e:
+        request.refuse()
+        return f'refused: query uses "{e}"'
+
+    if parent and parent.getType() in ('tvshow', 'season', 'set', 'artist', 'album') and \
+            kind in ITEM_TYPES:
+        kind, entries = _children(data, parent.getType(), parent.getId())
+    else:
+        entries = _entries(data, of if of in ITEM_TYPES else kind)
+        if parent:
+            entries = _with_value(entries, parent.getType(), parent.getId())
+    entries = query.filter(entries)
+    entries = [e for e in entries if not state.get(e['id'], {}).get('deleted')]
+    ids = request.getIds()
+    if ids:
+        entries = [e for e in entries if e['id'] in ids]
+
+    sort = request.getSort()
+    method, descending = sort.getField(), sort.isDescending()
+    if not method:
+        method, descending = query.order, query.descending
+
+    if kind in ITEM_TYPES:
+        entries = arrange(entries, method, descending, request.getStart(), request.getEnd(),
+                          query.limit)
+        music = kind in ('artist', 'album', 'song')
+        details = request.getDetails()
+        items = [(_music_item if music else _video_item)(e, kind, state, details)
+                 for e in entries]
+    elif kind in ('genre', 'studio', 'country', 'tag', 'year', 'person', 'set'):
+        values = _values(entries, kind, role, data.sets)
+        if method == 'random':
+            values = arrange(values, 'random', False)
+        end = request.getEnd()
+        values = values[request.getStart():end if end >= 0 else None]
+        items = [_value_item(*v, data.set_details.get(v[0]) if kind == 'set' else None)
+                 for v in values]
+    else:
+        request.refuse()
+        return f'refused: unknown kind "{kind}"'
+
+    for item in items:
+        request.addItem(item)
+    return f'{len(items)} items'
+
+
+def item_of(data, media_type, item_id, state, details=()):
+    """The item of a type with an id, as a listing gives it; None if there is none."""
+    if media_type == 'set' and item_id in data.sets:
+        item = _value_item(item_id, data.sets[item_id], 'set', data.set_details.get(item_id))
+        _apply_state(item, 'set', {'id': item_id}, state)
+        return item
+    if media_type not in ITEM_TYPES or state.get(item_id, {}).get('deleted'):
+        return None
+    for entry in _entries(data, media_type):
+        if entry['id'] == item_id:
+            music = media_type in ('artist', 'album', 'song')
+            return (_music_item if music else _video_item)(entry, media_type, state, details)
+    return None

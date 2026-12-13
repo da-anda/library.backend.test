@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings version="1">
+  <section id="library.backend.test">
+    <category id="content" label="30000">
+      <group id="1">
+        <setting id="preset" type="string" label="30001" help="30002">
+          <level>0</level>
+          <default>standard</default>
+          <constraints>
+            <options>
+              <option label="30010">standard</option>
+              <option label="30011">large</option>
+              <option label="30012">edgecases</option>
+              <option label="30013">empty</option>
+              <option label="30014">custom</option>
+            </options>
+          </constraints>
+          <control type="list" format="string">
+            <heading>30001</heading>
+          </control>
+        </setting>
+        <setting id="customfile" type="path" label="30003" help="30004">
+          <level>0</level>
+          <default/>
+          <constraints>
+            <allowempty>true</allowempty>
+            <writable>false</writable>
+            <masking>.json</masking>
+          </constraints>
+          <dependencies>
+            <dependency type="visible" setting="preset">custom</dependency>
+          </dependencies>
+          <control type="button" format="file">
+            <heading>30003</heading>
+          </control>
+        </setting>
+      </group>
+      <group id="2" label="30005">
+        <setting id="movies" type="boolean" label="30020">
+          <level>0</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="tvshows" type="boolean" label="30021">
+          <level>0</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="musicvideos" type="boolean" label="30022">
+          <level>0</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="music" type="boolean" label="30023">
+          <level>0</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+      </group>
+      <group id="3" label="30030">
+        <setting id="failwrites" type="boolean" label="30031" help="30032">
+          <level>0</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="offline" type="boolean" label="30033" help="30034">
+          <level>0</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+      </group>
+    </category>
+  </section>
+</settings>
