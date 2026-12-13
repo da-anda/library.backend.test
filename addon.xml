@@ -16,5 +16,6 @@
     <summary lang="en_GB">A library backend serving preset test content, offline</summary>
     <description lang="en_GB">Serves movies, TV shows, music videos and music from a preset or a JSON file of your own, and answers Kodi's queries, sorting and paging as a media server would. The settings pick the preset and the media types it serves.</description>
     <platform>all</platform>
+    <license>GPL-2.0-or-later</license>
   </extension>
 </addon>
