@@ -126,6 +126,7 @@ def _video_item(entry, media_type, state, details=()):
             getattr(tag, setter)(entry[field])
     if entry.get('uniqueids'):
         tag.setUniqueIDs(entry['uniqueids'], next(iter(entry['uniqueids'])))
+        item.setExternalIds(entry['uniqueids'])
     if 'streamdetails' in details:
         _add_streams(tag, entry)
     if entry.get('dateadded'):
