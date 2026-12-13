@@ -28,8 +28,9 @@ STATE = os.path.join(PROFILE, 'state.json')
 UPLOADS = os.path.join(PROFILE, 'uploads')
 MEDIA = os.path.join(xbmcvfs.translatePath(ADDON.getAddonInfo('path')), 'resources', 'media')
 # The images every item offers to choose from, by art type; a music item's thumb is a square
-# poster here
-ART = [(art_type, os.path.join(MEDIA, f'{image}-{colour}.png'))
+# poster here. They are given relative to the media folder, as a server gives its images relative
+# to itself, and Kodi reads them through describeAccess()
+ART = [(art_type, f'{image}-{colour}.png')
        for art_type, image, colour in [('poster', 'poster', 'red'), ('poster', 'poster', 'blue'),
                                        ('thumb', 'poster', 'red'), ('thumb', 'poster', 'blue'),
                                        ('fanart', 'fanart', 'green'),
@@ -161,6 +162,11 @@ class Backend(kodilibrary.Backend):
         state.save(STATE, saved)
         log(f'remove {reference.getType()}/{reference.getId()}')
         self.notifyRemoved([reference])
+
+    def describeAccess(self, request):
+        # A server's base URL and token; here the folder the images are in
+        request.setBaseUrl(MEDIA + os.sep)
+        log(f'access: {MEDIA}')
 
     def listArtTypes(self, request):
         reference = request.getReference()
