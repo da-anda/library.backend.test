@@ -70,5 +70,31 @@
         </setting>
       </group>
     </category>
+    <category id="playback" label="30040">
+      <group id="1">
+        <setting id="videofile" type="path" label="30041" help="30042">
+          <level>0</level>
+          <default/>
+          <constraints>
+            <allowempty>true</allowempty>
+            <writable>false</writable>
+          </constraints>
+          <control type="button" format="file">
+            <heading>30041</heading>
+          </control>
+        </setting>
+        <setting id="audiofile" type="path" label="30043" help="30044">
+          <level>0</level>
+          <default/>
+          <constraints>
+            <allowempty>true</allowempty>
+            <writable>false</writable>
+          </constraints>
+          <control type="button" format="file">
+            <heading>30043</heading>
+          </control>
+        </setting>
+      </group>
+    </category>
   </section>
 </settings>

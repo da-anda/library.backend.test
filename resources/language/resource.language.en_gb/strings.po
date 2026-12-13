@@ -85,3 +85,23 @@ msgstr ""
 msgctxt "#30034"
 msgid "Reports the backend offline, as when its server can't be reached; Kodi shows it unavailable and asks it nothing."
 msgstr ""
+
+msgctxt "#30040"
+msgid "Playback"
+msgstr ""
+
+msgctxt "#30041"
+msgid "Video file"
+msgstr ""
+
+msgctxt "#30042"
+msgid "The file every movie, episode and music video plays, as a server resolves its items to a stream when playback starts. Without it they can't be played."
+msgstr ""
+
+msgctxt "#30043"
+msgid "Audio file"
+msgstr ""
+
+msgctxt "#30044"
+msgid "The file every song plays. Without it songs can't be played."
+msgstr ""

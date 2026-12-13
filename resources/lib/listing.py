@@ -137,6 +137,8 @@ def _video_item(entry, media_type, state, details=()):
         tag.setResumePoint(*entry['resume'])
     if entry.get('userrating'):
         tag.setUserRating(entry['userrating'])
+    if media_type in PLAYABLE:
+        _add_source(item, entry)
     if media_type == 'season':
         # Seasons are watched through their episodes, but not rated
         item.setCapabilities(['playstate', 'chooseart', 'refresh'])
@@ -146,6 +148,19 @@ def _video_item(entry, media_type, state, details=()):
         item.setProperty('UnWatchedEpisodes', str(entry['numepisodes'] - entry['numwatched']))
     _apply_state(item, media_type, entry, state)
     return item
+
+
+# The types Kodi plays; the others are browsed
+PLAYABLE = {'movie', 'episode', 'musicvideo', 'song'}
+
+
+def _add_source(item, entry):
+    """Where the entry is played from: its id, resolved to the file the settings name when
+    playback starts. An entry may name the kind and MIME type ("source": {"kind": ...,
+    "mimetype": ...})."""
+    source = entry.get('source', {})
+    item.addSource(kodilibrary.Source(entry['id'], source.get('kind', 'file'),
+                                      source.get('mimetype', '')))
 
 
 def _add_streams(tag, entry):
@@ -194,6 +209,8 @@ def _music_item(entry, media_type, state, details=()):
             getattr(tag, setter)(entry[field])
     for name, value in entry.get('properties', {}).items():
         item.setProperty(name, value)
+    if media_type in PLAYABLE:
+        _add_source(item, entry)
     _apply_state(item, media_type, entry, state)
     return item
 

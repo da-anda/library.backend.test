@@ -118,6 +118,21 @@ class Backend(kodilibrary.Backend):
         log(f'getItem {reference.getType()}/{reference.getId()}, details '
             f'{request.getDetails()}: {"found" if item else "none"}')
 
+    def resolveSource(self, request):
+        reference = request.getReference()
+        setting = 'audiofile' if reference.getType() == 'song' else 'videofile'
+        url = xbmcaddon.Addon().getSetting(setting)
+        if not url:
+            log(f'resolve {reference.getType()}/{reference.getId()}: no file set ({setting})',
+                xbmc.LOGWARNING)
+            return
+        request.setUrl(url)
+        if url.startswith(('http://', 'https://')):
+            # As a server's stream URL needs its token
+            request.setHeaders({'X-Test-Source': request.getSourceId()})
+        log(f'resolve {reference.getType()}/{reference.getId()} source {request.getSourceId()}: '
+            f'{url}')
+
     def update(self, reference, changes):
         if self.fail_writes:
             log(f'update {reference.getType()}/{reference.getId()}: refused (setting)')
