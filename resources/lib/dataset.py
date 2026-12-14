@@ -21,12 +21,16 @@ Format of a preset, every key optional:
                         "properties",
                         "songs": [{"id", "title", "track", "duration", "playcount",
                                    "lastplayed", "comment", "lyrics", "rating", "disc",
-                                   "releasedate"}]}]},
+                                   "releasedate", "artists" (artist ids; the album's artist if
+                                   none), "contributors" ({"<role>": [artist ids]})}]}]},
   "generate": {"movies": n, "tvshows": n, "seasons": n, "episodes": n, "musicvideos": n,
                "artists": n, "albums": n, "songs": n}
 }
 
 "generate" adds that many generated entries (per show / artist / album for the nested counts).
+
+An artist's roles follow from the music: "AlbumArtist" for the artist of an album, "Artist" for an
+artist of a song, and the role of every contribution, such as "Composer" or "Conductor".
 
 Video entries may also have "plot", "outline", "tagline", "mpaa", "premiered", "originaltitle",
 "status" (TV shows), "trailer", "uniqueids" ({"imdb": ...}, the first is the default) and "roles"
@@ -93,8 +97,9 @@ def _generated(counts):
                  'year': 1980 + (a + b) % 45, 'genres': [rnd.choice(['Pop', 'Rock', 'Jazz'])],
                  'dateadded': date(a * 10 + b),
                  'songs': [{'id': f'ga{a}-{b}-{t}', 'title': f'Track {t}', 'track': t,
-                            'duration': 180 + t} for t in
-                           range(1, counts.get('songs', 0) + 1)]})
+                            'duration': 180 + t,
+                            'contributors': {'Composer': [f'ga{(a + 1) % counts["artists"]}']}}
+                           for t in range(1, counts.get('songs', 0) + 1)]})
     return data
 
 
@@ -140,16 +145,26 @@ class Dataset:
                        for m in self.movies]
         self.tvshows = [self._with_progress(show) for show in self.tvshows]
         artist_names = {a['id']: a['name'] for a in self.artists}
+        roles = {a['id']: set() for a in self.artists}
         self.albums = [dict(a, artists=[artist_names.get(a.get('artist'), '')])
                        for a in self.albums]
         self.songs = []
         for album in self.albums:
+            roles.setdefault(album.get('artist'), set()).add('AlbumArtist')
             for song in album.get('songs', []):
+                song_artists = song.get('artists') or [album.get('artist')]
+                for artist in song_artists:
+                    roles.setdefault(artist, set()).add('Artist')
+                for role, artists in song.get('contributors', {}).items():
+                    for artist in artists:
+                        roles.setdefault(artist, set()).add(role)
                 self.songs.append(dict(song, albumid=album['id'], artistid=album.get('artist'),
                                        album=album['title'],
-                                       artists=album['artists'], year=album.get('year'),
+                                       artists=[artist_names.get(a, '') for a in song_artists],
+                                       albumartists=album['artists'], year=album.get('year'),
                                        genres=album.get('genres', []),
                                        dateadded=song.get('dateadded', album.get('dateadded'))))
+        self.artists = [dict(a, roles=sorted(roles.get(a['id'], set()))) for a in self.artists]
 
     def _with_progress(self, show):
         """A show with what Kodi derives from its episodes: counts, watched, in progress."""

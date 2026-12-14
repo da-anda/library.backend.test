@@ -89,7 +89,15 @@
        "Artist_Style": "Indie Rock / Garage Rock", "Artist_Mood": "Energetic / Loud",
        "Artist_Instrument": "Guitar / Bass / Drums / Vocals",
        "Artist_Disambiguation": "Norwegian rock band"}},
-      {"id": "a2", "name": "Solo Singer"}
+      {"id": "a2", "name": "Solo Singer"},
+      {"id": "a3", "name": "Guest Voice"},
+      {"id": "a4", "name": "Clara Composer"},
+      {"id": "a5", "name": "Conrad Conductor"},
+      {"id": "a6", "name": "City Orchestra"},
+      {"id": "a7", "name": "Lyra Lyricist"},
+      {"id": "a8", "name": "Arno Arranger"},
+      {"id": "a9", "name": "DJ Mixmaster"},
+      {"id": "a10", "name": "Remy Remixer"}
     ],
     "albums": [
       {"id": "al1", "title": "First Light", "artist": "a1", "year": 2015, "genres": ["Rock"],
@@ -101,18 +109,23 @@
        "Album_Rating": "8.4", "Album_Votes": "57", "Album_ReleaseType": "album"}, "songs": [
         {"id": "t1", "title": "Opening", "track": 1, "duration": 201, "playcount": 3,
          "comment": "First take.", "lyrics": "Here comes the light,\nfirst of the night.",
-         "rating": 4.0, "disc": 1, "releasedate": "2015-04-17"},
-        {"id": "t2", "title": "Backend Song", "track": 2, "duration": 245, "playcount": 3},
+         "rating": 4.0, "disc": 1, "releasedate": "2015-04-17",
+         "contributors": {"Composer": ["a4"], "Lyricist": ["a7"]}},
+        {"id": "t2", "title": "Backend Song", "track": 2, "duration": 245, "playcount": 3,
+         "artists": ["a1", "a3"], "contributors": {"Composer": ["a4"], "Arranger": ["a8"]}},
         {"id": "t3", "title": "Closing", "track": 3, "duration": 188, "playcount": 2}]},
       {"id": "al2", "title": "Second Wave", "artist": "a1", "year": 2018, "genres": ["Rock", "Pop"],
        "dateadded": "2026-12-05 12:00:00", "properties": {"Album_Label": "Loud Records",
        "Album_Style": "Indie Rock"}, "songs": [
         {"id": "t4", "title": "Another Song", "track": 1, "duration": 233,
          "comment": "Single version."},
-        {"id": "t5", "title": "Wave", "track": 2, "duration": 260}]},
+        {"id": "t5", "title": "Wave", "track": 2, "duration": 260,
+         "contributors": {"Conductor": ["a5"], "Orchestra": ["a6"], "DJMixer": ["a9"],
+                          "Remixer": ["a10"]}}]},
       {"id": "al3", "title": "Quiet Hours", "artist": "a2", "dateadded": "2026-08-01 12:00:00",
        "songs": [
-        {"id": "t6", "title": "Quiet Song", "track": 1},
+        {"id": "t6", "title": "Quiet Song", "track": 1,
+         "contributors": {"Composer": ["a2"], "Lyricist": ["a2", "a7"]}},
         {"id": "t7", "title": "Late", "track": 2, "duration": 221}]}
     ]
   },

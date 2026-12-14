@@ -44,6 +44,8 @@ def _with_value(entries, kind, value_id, role=''):
         return [e for e in entries if str(e.get('year')) == value_id]
     if kind == 'person':
         return [e for e in entries if any(slug(p) == value_id for p in _people(e, role))]
+    if kind == 'role':
+        return [e for e in entries if value_id in e.get('roles', [])]
     if kind == 'set':
         return [e for e in entries if e.get('set') == value_id]
     field = VALUE_FIELDS.get(kind)
@@ -76,6 +78,9 @@ def _values(entries, kind, role, sets):
         elif kind == 'person':
             for person in _people(entry, role):
                 found.setdefault(slug(person), (person, ''))
+        elif kind == 'role':
+            for value in entry.get('roles', []):
+                found.setdefault(value, (value, ''))
         elif kind == 'set':
             if entry.get('set') in sets:
                 found.setdefault(entry['set'], (sets[entry['set']], 'set'))
@@ -189,7 +194,7 @@ def _music_item(entry, media_type, state, details=()):
     else:
         tag.setTitle(label)
         tag.setArtist(' / '.join(entry.get('artists', [])))
-        tag.setAlbumArtist(' / '.join(entry.get('artists', [])))
+        tag.setAlbumArtist(' / '.join(entry.get('albumartists', entry.get('artists', []))))
         tag.setAlbum(entry.get('album') or label)
     tag.setGenres(entry.get('genres', []))
     if entry.get('year'):
@@ -288,7 +293,7 @@ def answer(data, request, state):
         details = request.getDetails()
         items = [(_music_item if music else _video_item)(e, kind, state, details)
                  for e in entries]
-    elif kind in ('genre', 'studio', 'country', 'tag', 'year', 'person', 'set'):
+    elif kind in ('genre', 'studio', 'country', 'tag', 'year', 'person', 'set', 'role'):
         values = _values(entries, kind, role, data.sets)
         if method == 'random':
             values = arrange(values, 'random', False)

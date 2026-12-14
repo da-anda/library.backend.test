@@ -53,6 +53,7 @@ FIELDS = {
     'artist': lambda e: e.get('artists', []) or ([e['name']] if 'name' in e else []),
     'albumartist': lambda e: e.get('artists', []),
     'album': lambda e: e.get('album') or (e.get('title') if 'songs' in e else None),
+    'role': lambda e: e.get('roles', []),
 }
 
 NUMERIC = {'year', 'playcount', 'rating', 'userrating', 'time', 'season', 'episode',
