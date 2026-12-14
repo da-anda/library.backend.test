@@ -307,6 +307,15 @@ def answer(data, request, state):
 
 def item_of(data, media_type, item_id, state, details=()):
     """The item of a type with an id, as a listing gives it; None if there is none."""
+    if media_type == 'person':
+        for media in ('movie', 'tvshow', 'episode', 'musicvideo'):
+            for entry in _entries(data, media):
+                for name in _people(entry, ''):
+                    if slug(name) == item_id:
+                        item = kodilibrary.Item(item_id, 'person')
+                        item.setLabel(name)
+                        return item
+        return None
     if media_type == 'set' and item_id in data.sets:
         item = _value_item(item_id, data.sets[item_id], 'set', data.set_details.get(item_id))
         _apply_state(item, 'set', {'id': item_id}, state)
