@@ -261,7 +261,11 @@ def answer(data, request, state):
 
     if parent and parent.getType() in ('tvshow', 'season', 'set', 'artist', 'album') and \
             kind in ITEM_TYPES:
-        kind, entries = _children(data, parent.getType(), parent.getId())
+        children, entries = _children(data, parent.getType(), parent.getId())
+        if children != kind:
+            # Also for a recursive request: Kodi then lists the levels below the parent itself
+            request.refuse()
+            return f'refused: {kind} of a {parent.getType()}'
     else:
         entries = _entries(data, of if of in ITEM_TYPES else kind)
         if parent:
