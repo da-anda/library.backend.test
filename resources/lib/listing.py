@@ -165,7 +165,7 @@ def _add_source(item, entry):
     playback starts. An entry may name the kind and MIME type ("source": {"kind": ...,
     "mimetype": ...})."""
     source = entry.get('source', {})
-    item.addSource(kodilibrary.Source(entry['id'], source.get('kind', 'file'),
+    item.setSource(kodilibrary.Source(entry['id'], source.get('kind', 'file'),
                                       source.get('mimetype', '')))
 
 
