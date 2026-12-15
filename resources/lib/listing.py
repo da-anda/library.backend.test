@@ -116,16 +116,24 @@ def _children(data, parent_type, parent_id):
 
 
 def _values(entries, kind, role, sets, label_type=''):
-    """The values of a kind the entries have, as (id, label, media type), by label. Values differing
-    in case only are one, spelled as first seen."""
+    """The values of a kind the entries have, as (id, label, media type, total), by label: the total
+    is the number of entries having it, None for roles, which lead to people. Values differing in
+    case only are one, spelled as first seen."""
     found = {}
+    totals = {}
     for entry in entries:
+        seen = set()
+
+        def add(value_id, label, media_type=''):
+            found.setdefault(value_id, (label, media_type))
+            seen.add(value_id)
+
         if kind == 'year':
             if entry.get('year'):
-                found.setdefault(str(entry['year']), (str(entry['year']), ''))
+                add(str(entry['year']), str(entry['year']))
         elif kind == 'person':
             for person in _people(entry, role):
-                found.setdefault(slug(person), (person, ''))
+                add(slug(person), person)
         elif kind == 'role':
             # Songs name their artists' roles; videos have a field per role (their "roles" are the
             # characters of the cast)
@@ -133,19 +141,22 @@ def _values(entries, kind, role, sets, label_type=''):
             names = roles if isinstance(roles, list) else \
                 [r for r, field in ROLE_FIELDS.items() if entry.get(field)]
             for value in names:
-                found.setdefault(value, (value, ''))
+                add(value, value)
         elif kind == 'variant':
             for variant in entry.get('variants', []):
                 label = variant.get('labels', {}).get(label_type)
                 if label:
-                    found.setdefault(label, (label, ''))
+                    add(label, label)
         elif kind == 'set':
             if entry.get('set') in sets:
-                found.setdefault(entry['set'], (sets[entry['set']], 'set'))
+                add(entry['set'], sets[entry['set']], 'set')
         elif kind in VALUE_FIELDS:
             for value in entry.get(VALUE_FIELDS[kind], []):
-                found.setdefault(slug(value), (value, VALUE_TYPES[kind]))
-    return sorted(((i, label, t) for i, (label, t) in found.items()), key=lambda v: v[1].lower())
+                add(slug(value), value, VALUE_TYPES[kind])
+        for value_id in seen:
+            totals[value_id] = totals.get(value_id, 0) + 1
+    return sorted(((i, label, t, None if kind == 'role' else totals[i])
+                   for i, (label, t) in found.items()), key=lambda v: v[1].lower())
 
 
 def _video_item(entry, media_type, state, details=(), labelled=None):
@@ -385,6 +396,7 @@ def answer(data, request, state):
             artists = [a for a in artists if role in (r.lower() for r in a['roles'])]
         artists = query.filter(artists)
         artists = sorted(artists, key=lambda a: a['name'].lower())
+        request.setTotal(len(artists))
         artists = arrange(artists, '', False, request.getStart(), request.getEnd(), query.limit)
         for artist in artists:
             request.addItem(_person_item(artist))
@@ -418,6 +430,7 @@ def answer(data, request, state):
         method, descending = query.order, query.descending
 
     if kind in ITEM_TYPES:
+        request.setTotal(len(entries))
         entries = arrange(entries, method, descending, request.getStart(), request.getEnd(),
                           query.limit)
         music = kind in ('artist', 'album', 'song')
@@ -430,12 +443,19 @@ def answer(data, request, state):
             items = [_video_item(e, kind, state, details, labelled) for e in entries]
     elif kind in ('genre', 'studio', 'country', 'tag', 'year', 'person', 'set', 'role', 'variant'):
         values = _values(entries, kind, role, data.sets, request.getLabelType())
+        request.setTotal(len(values))
         if method == 'random':
             values = arrange(values, 'random', False)
         end = request.getEnd()
         values = values[request.getStart():end if end >= 0 else None]
-        items = [_value_item(*v, data.set_details.get(v[0]) if kind == 'set' else None)
-                 for v in values]
+        totals = 'total' in request.getDetails()
+        items = []
+        for value_id, label, media_type, total in values:
+            item = _value_item(value_id, label, media_type,
+                               data.set_details.get(value_id) if kind == 'set' else None)
+            if totals and total is not None:
+                item.setTotal(total)
+            items.append(item)
     else:
         request.refuse()
         return f'refused: unknown kind "{kind}"'
