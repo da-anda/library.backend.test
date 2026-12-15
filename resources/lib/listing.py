@@ -355,6 +355,9 @@ def _apply_state(item, media_type, entry, state):
 def _value_item(value_id, label, media_type, details=None):
     item = kodilibrary.Item(value_id, media_type)
     item.setLabel(label)
+    # Sets and people are entries it keeps state for; genres, years, roles and the like aren't
+    if media_type not in ('set', 'person'):
+        item.setCapabilities([])
     if details and details.get('plot'):
         tag = item.getVideoInfoTag()
         tag.setTitle(label)
