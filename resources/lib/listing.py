@@ -145,6 +145,11 @@ def _video_item(entry, media_type, state, details=()):
         tag.setUserRating(entry['userrating'])
     if media_type in PLAYABLE:
         _add_source(item, entry)
+    if entry.get('variants'):
+        item.setHasVariants(True)
+        if 'variants' in details:
+            for variant in entry['variants']:
+                item.addVariant(_variant_item(entry, variant, media_type, state, details))
     if media_type == 'season':
         # Seasons are watched through their episodes, but not rated
         item.setCapabilities(['playstate', 'chooseart', 'refresh'])
@@ -158,6 +163,40 @@ def _video_item(entry, media_type, state, details=()):
 
 # The types Kodi plays; the others are browsed
 PLAYABLE = {'movie', 'episode', 'musicvideo', 'song'}
+
+# What a variant has of its own; the rest it takes from its item, in Kodi
+PLAY_STATE = ('playcount', 'lastplayed', 'resume')
+
+
+def _variant_item(entry, variant, media_type, state, details=()):
+    """A variant of an entry ("variants": [{"id", "labels", "default", "duration", "streams"}]),
+    with only what differs from its item, as a server sends it. The default variant has the id of
+    its item, as a server's main version does, so the two share their play state."""
+    item = kodilibrary.Item(variant['id'], media_type)
+    item.setLabels(variant.get('labels', {}))
+    item.setDefaultVariant(bool(variant.get('default')))
+    own = entry if variant['id'] == entry['id'] else variant
+    tag = item.getVideoInfoTag()
+    if variant.get('duration'):
+        tag.setDuration(variant['duration'])
+    if 'streamdetails' in details and variant.get('streams'):
+        _add_streams(tag, variant)
+    if own.get('lastplayed'):
+        tag.setLastPlayed(own['lastplayed'])
+    tag.setPlaycount(own.get('playcount', 0))
+    if own.get('resume'):
+        tag.setResumePoint(*own['resume'])
+    _add_source(item, variant)
+    _apply_state(item, media_type, variant, state)
+    return item
+
+
+def _variant_entry(entry, variant):
+    """A variant as an entry of its own, for asking it by its id: its item's fields and its own."""
+    merged = {k: v for k, v in entry.items() if k != 'variants' and
+              (k not in PLAY_STATE or variant['id'] == entry['id'])}
+    merged.update({k: v for k, v in variant.items() if k not in ('labels', 'default')})
+    return merged
 
 
 def _add_source(item, entry):
@@ -331,4 +370,11 @@ def item_of(data, media_type, item_id, state, details=()):
         if entry['id'] == item_id:
             music = media_type in ('artist', 'album', 'song')
             return (_music_item if music else _video_item)(entry, media_type, state, details)
+        # A variant, asked by its own id (a favourite, or to resolve it)
+        for variant in entry.get('variants', []):
+            if variant['id'] == item_id:
+                item = _video_item(_variant_entry(entry, variant), media_type, state, details)
+                item.setLabels(variant.get('labels', {}))
+                item.setDefaultVariant(bool(variant.get('default')))
+                return item
     return None

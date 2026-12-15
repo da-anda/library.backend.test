@@ -186,6 +186,10 @@ class Dataset:
 
         def changed(entry):
             saved = state.get(entry['id'])
+            if entry.get('variants'):
+                # Each variant has its play state; the default one shares its item's id
+                entry = dict(entry)
+                entry['variants'] = [changed(v) for v in entry['variants']]
             if not saved:
                 return entry
             entry = dict(entry)
