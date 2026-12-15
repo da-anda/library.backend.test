@@ -159,12 +159,19 @@ class Dataset:
                     for artist in artists:
                         roles.setdefault(artist, set()).add(role)
                 self.songs.append(dict(song, albumid=album['id'], artistid=album.get('artist'),
+                                       artistids=list(song_artists),
                                        album=album['title'],
                                        artists=[artist_names.get(a, '') for a in song_artists],
                                        albumartists=album['artists'], year=album.get('year'),
                                        genres=album.get('genres', []),
                                        dateadded=song.get('dateadded', album.get('dateadded'))))
         self.artists = [dict(a, roles=sorted(roles.get(a['id'], set()))) for a in self.artists]
+        # As the music database has them: an album's runtime is its songs', its release date at
+        # least its year
+        self.albums = [dict(a, duration=sum(s.get('duration') or 0 for s in a.get('songs', [])),
+                            releasedate=a.get('releasedate') or (str(a['year']) if a.get('year')
+                                                                 else None))
+                       for a in self.albums]
 
     def _with_progress(self, show):
         """A show with what Kodi derives from its episodes: counts, watched, in progress."""

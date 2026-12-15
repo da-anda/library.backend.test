@@ -18,7 +18,8 @@ VIDEO_DETAILS = {'plot': 'setPlot', 'outline': 'setPlotOutline', 'tagline': 'set
                  'originaltitle': 'setOriginalTitle', 'status': 'setTvShowStatus',
                  'trailer': 'setTrailer'}
 MUSIC_DETAILS = {'comment': 'setComment', 'lyrics': 'setLyrics', 'rating': 'setRating',
-                 'releasedate': 'setReleaseDate', 'disc': 'setDisc'}
+                 'releasedate': 'setReleaseDate', 'disc': 'setDisc',
+                 'dateadded': 'setDateAdded'}
 
 # Kodi's media type of a value item; people and years have none
 VALUE_TYPES = {'genre': 'genre', 'studio': 'studio', 'country': 'country', 'tag': 'tag'}
@@ -36,6 +37,46 @@ def _people(entry, role):
     if role:
         return entry.get(ROLE_FIELDS.get(role, ''), [])
     return [p for field in ROLE_FIELDS.values() for p in entry.get(field, [])]
+
+
+MUSIC_TYPES = ('artist', 'album', 'song')
+
+
+def _credits(data, entry, media_type):
+    """The artists credited on an album or a song, by id, with their roles as Kodi names them:
+    "albumartist" for the artist of an album, "artist" for the artists of a song, and the roles
+    of its contributors, lowercase."""
+    credits = {}
+
+    def add(artist, role):
+        credits.setdefault(artist, set()).add(role.lower())
+
+    songs = [entry] if media_type == 'song' else \
+        [s for s in data.songs if s['albumid'] == entry['id']]
+    album = entry.get('artistid') if media_type == 'song' else entry.get('artist')
+    if album:
+        add(album, 'albumartist')
+    for song in songs:
+        for artist in song.get('artistids', []):
+            add(artist, 'artist')
+        for role, artists in song.get('contributors', {}).items():
+            for artist in artists:
+                add(artist, role)
+    return credits
+
+
+def _credited(data, entries, media_type, person, role):
+    """The albums or songs a person is credited on, in a role or in any."""
+    return [e for e in entries
+            if person in _credits(data, e, media_type) and
+            (not role or role in _credits(data, e, media_type)[person])]
+
+
+def _person_item(artist):
+    """An artist as the person it is to Kodi: credited on music in roles."""
+    item = kodilibrary.Item(artist['id'], 'person')
+    item.setLabel(artist['name'])
+    return item
 
 
 def _labelled(entry, label_type, label):
@@ -322,7 +363,35 @@ def answer(data, request, state):
         request.refuse()
         return f'refused: query uses "{e}"'
 
-    if parent and parent.getType() in ('tvshow', 'season', 'set', 'artist', 'album') and \
+    music_of = of in MUSIC_TYPES
+    if music_of and kind in ('person', 'role'):
+        # The people of music are its artists, credited in roles
+        role = request.getRole()
+        artists = [a for a in data.artists if a.get('roles')]
+        if kind == 'role':
+            names = sorted({r for a in artists for r in a['roles']}, key=str.lower)
+            for name in names:
+                request.addItem(_value_item(name, name, ''))
+            return f'{len(names)} roles'
+        if parent and parent.getType() in ('album', 'song'):
+            # The people credited on an album or a song
+            entry = next((e for e in _entries(data, parent.getType())
+                          if e['id'] == parent.getId()), None)
+            credits = _credits(data, entry, parent.getType()) if entry else {}
+            by_id = {a['id']: a for a in data.artists}
+            artists = [by_id[i] for i, roles in credits.items()
+                       if i in by_id and (not role or role in roles)]
+        elif role:
+            artists = [a for a in artists if role in (r.lower() for r in a['roles'])]
+        artists = query.filter(artists)
+        artists = sorted(artists, key=lambda a: a['name'].lower())
+        artists = arrange(artists, '', False, request.getStart(), request.getEnd(), query.limit)
+        for artist in artists:
+            request.addItem(_person_item(artist))
+        return f'{len(artists)} people'
+    if music_of and parent and parent.getType() == 'person' and kind in ('album', 'song'):
+        entries = _credited(data, _entries(data, kind), kind, parent.getId(), parent.getRole())
+    elif parent and parent.getType() in ('tvshow', 'season', 'set', 'artist', 'album') and \
             kind in ITEM_TYPES:
         children, entries = _children(data, parent.getType(), parent.getId())
         if children != kind:
@@ -331,7 +400,10 @@ def answer(data, request, state):
             return f'refused: {kind} of a {parent.getType()}'
     else:
         entries = _entries(data, of if of in ITEM_TYPES else kind)
-        if parent:
+        if parent and parent.getType() in ITEM_TYPES and kind == 'person':
+            # The people credited on an item
+            entries = [e for e in _entries(data, parent.getType()) if e['id'] == parent.getId()]
+        elif parent:
             entries = _with_value(entries, parent.getType(), parent.getId(),
                                   role=parent.getRole(), label_type=parent.getLabelType())
     entries = query.filter(entries)
@@ -376,6 +448,9 @@ def answer(data, request, state):
 def item_of(data, media_type, item_id, state, details=()):
     """The item of a type with an id, as a listing gives it; None if there is none."""
     if media_type == 'person':
+        for artist in data.artists:
+            if artist['id'] == item_id:
+                return _person_item(artist)
         for media in ('movie', 'tvshow', 'episode', 'musicvideo'):
             for entry in _entries(data, media):
                 for name in _people(entry, ''):
