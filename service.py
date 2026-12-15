@@ -127,12 +127,20 @@ class Backend(kodilibrary.Backend):
             log(f'resolve {reference.getType()}/{reference.getId()}: no file set ({setting})',
                 xbmc.LOGWARNING)
             return
-        request.setUrl(url)
+        addon = xbmcaddon.Addon()
+        path = addon.getSetting('directpath')
+        if path:
+            direct = kodilibrary.PlaybackOption(path)
+            direct.setPlayMethod('directpath')
+            request.addPlaybackOption(direct)
+        option = kodilibrary.PlaybackOption(url)
         if url.startswith(('http://', 'https://')):
             # As a server's stream URL needs its token
-            request.setHeaders({'X-Test-Source': request.getSourceId()})
+            option.setHeaders({'X-Test-Source': request.getSourceId()})
+        option.setPlayMethod(addon.getSetting('playmethod') or 'directplay')
+        request.addPlaybackOption(option)
         log(f'resolve {reference.getType()}/{reference.getId()} source {request.getSourceId()}: '
-            f'{url}')
+            f'{path + " or " if path else ""}{url}')
 
     def update(self, reference, changes):
         if self.fail_writes:

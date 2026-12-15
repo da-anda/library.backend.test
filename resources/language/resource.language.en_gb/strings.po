@@ -105,3 +105,31 @@ msgstr ""
 msgctxt "#30044"
 msgid "The file every song plays. Without it songs can't be played."
 msgstr ""
+
+msgctxt "#30045"
+msgid "Play method"
+msgstr ""
+
+msgctxt "#30046"
+msgid "How the server says it delivers the video and audio file, as Player.PlayMethod shows it. The file plays the same either way."
+msgstr ""
+
+msgctxt "#30047"
+msgid "Direct play"
+msgstr ""
+
+msgctxt "#30048"
+msgid "Direct stream"
+msgstr ""
+
+msgctxt "#30049"
+msgid "Transcode"
+msgstr ""
+
+msgctxt "#30050"
+msgid "Direct path"
+msgstr ""
+
+msgctxt "#30051"
+msgid "A file path as the server sees it, offered before the video or audio file with play method \"directpath\". Kodi plays it if it reaches it, mapped by path substitution in advancedsettings.xml, and otherwise the video or audio file."
+msgstr ""

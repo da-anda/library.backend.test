@@ -94,6 +94,28 @@
             <heading>30043</heading>
           </control>
         </setting>
+        <setting id="playmethod" type="string" label="30045" help="30046">
+          <level>0</level>
+          <default>directplay</default>
+          <constraints>
+            <options>
+              <option label="30047">directplay</option>
+              <option label="30048">directstream</option>
+              <option label="30049">transcode</option>
+            </options>
+          </constraints>
+          <control type="list" format="string"/>
+        </setting>
+        <setting id="directpath" type="string" label="30050" help="30051">
+          <level>0</level>
+          <default/>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string">
+            <heading>30050</heading>
+          </control>
+        </setting>
       </group>
     </category>
   </section>
