@@ -38,8 +38,15 @@ def _people(entry, role):
     return [p for field in ROLE_FIELDS.values() for p in entry.get(field, [])]
 
 
-def _with_value(entries, kind, value_id, role=''):
-    """The entries having a value: a genre, a year, a person, ..."""
+def _labelled(entry, label_type, label):
+    """The variants of an entry with a label of a type, such as the edition "Director's Cut"."""
+    return [v for v in entry.get('variants', []) if v.get('labels', {}).get(label_type) == label]
+
+
+def _with_value(entries, kind, value_id, role='', label_type=''):
+    """The entries having a value: a genre, a year, a person, a variant label, ..."""
+    if kind == 'variant':
+        return [e for e in entries if _labelled(e, label_type, value_id)]
     if kind == 'year':
         return [e for e in entries if str(e.get('year')) == value_id]
     if kind == 'person':
@@ -67,7 +74,7 @@ def _children(data, parent_type, parent_id):
     return None, []
 
 
-def _values(entries, kind, role, sets):
+def _values(entries, kind, role, sets, label_type=''):
     """The values of a kind the entries have, as (id, label, media type), by label. Values differing
     in case only are one, spelled as first seen."""
     found = {}
@@ -81,6 +88,11 @@ def _values(entries, kind, role, sets):
         elif kind == 'role':
             for value in entry.get('roles', []):
                 found.setdefault(value, (value, ''))
+        elif kind == 'variant':
+            for variant in entry.get('variants', []):
+                label = variant.get('labels', {}).get(label_type)
+                if label:
+                    found.setdefault(label, (label, ''))
         elif kind == 'set':
             if entry.get('set') in sets:
                 found.setdefault(entry['set'], (sets[entry['set']], 'set'))
@@ -90,7 +102,7 @@ def _values(entries, kind, role, sets):
     return sorted(((i, label, t) for i, (label, t) in found.items()), key=lambda v: v[1].lower())
 
 
-def _video_item(entry, media_type, state, details=()):
+def _video_item(entry, media_type, state, details=(), labelled=None):
     item = kodilibrary.Item(entry['id'], media_type)
     title = entry.get('title') or f'Season {entry.get("season")}'
     item.setLabel(title)
@@ -148,7 +160,9 @@ def _video_item(entry, media_type, state, details=()):
     if entry.get('variants'):
         item.setHasVariants(True)
         if 'variants' in details:
-            for variant in entry['variants']:
+            # Below a variant label (type, label), only the variants labelled so
+            variants = _labelled(entry, *labelled) if labelled else entry['variants']
+            for variant in variants:
                 item.addVariant(_variant_item(entry, variant, media_type, state, details))
     if media_type == 'season':
         # Seasons are watched through their episodes, but not rated
@@ -313,7 +327,8 @@ def answer(data, request, state):
     else:
         entries = _entries(data, of if of in ITEM_TYPES else kind)
         if parent:
-            entries = _with_value(entries, parent.getType(), parent.getId())
+            entries = _with_value(entries, parent.getType(), parent.getId(),
+                                  label_type=parent.getLabelType())
     entries = query.filter(entries)
     entries = [e for e in entries if not state.get(e['id'], {}).get('deleted')]
     ids = request.getIds()
@@ -330,10 +345,14 @@ def answer(data, request, state):
                           query.limit)
         music = kind in ('artist', 'album', 'song')
         details = request.getDetails()
-        items = [(_music_item if music else _video_item)(e, kind, state, details)
-                 for e in entries]
-    elif kind in ('genre', 'studio', 'country', 'tag', 'year', 'person', 'set', 'role'):
-        values = _values(entries, kind, role, data.sets)
+        if music:
+            items = [_music_item(e, kind, state, details) for e in entries]
+        else:
+            labelled = (parent.getLabelType(), parent.getId()) \
+                if parent and parent.getType() == 'variant' else None
+            items = [_video_item(e, kind, state, details, labelled) for e in entries]
+    elif kind in ('genre', 'studio', 'country', 'tag', 'year', 'person', 'set', 'role', 'variant'):
+        values = _values(entries, kind, role, data.sets, request.getLabelType())
         if method == 'random':
             values = arrange(values, 'random', False)
         end = request.getEnd()
