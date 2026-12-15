@@ -133,7 +133,7 @@ def _values(entries, kind, role, sets, label_type=''):
                 add(str(entry['year']), str(entry['year']))
         elif kind == 'person':
             for person in _people(entry, role):
-                add(slug(person), person)
+                add(slug(person), person, 'person')
         elif kind == 'role':
             # Songs name their artists' roles; videos have a field per role (their "roles" are the
             # characters of the cast)
