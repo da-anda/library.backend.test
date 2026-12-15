@@ -86,7 +86,12 @@ def _values(entries, kind, role, sets, label_type=''):
             for person in _people(entry, role):
                 found.setdefault(slug(person), (person, ''))
         elif kind == 'role':
-            for value in entry.get('roles', []):
+            # Songs name their artists' roles; videos have a field per role (their "roles" are the
+            # characters of the cast)
+            roles = entry.get('roles')
+            names = roles if isinstance(roles, list) else \
+                [r for r, field in ROLE_FIELDS.items() if entry.get(field)]
+            for value in names:
                 found.setdefault(value, (value, ''))
         elif kind == 'variant':
             for variant in entry.get('variants', []):
@@ -328,7 +333,7 @@ def answer(data, request, state):
         entries = _entries(data, of if of in ITEM_TYPES else kind)
         if parent:
             entries = _with_value(entries, parent.getType(), parent.getId(),
-                                  label_type=parent.getLabelType())
+                                  role=parent.getRole(), label_type=parent.getLabelType())
     entries = query.filter(entries)
     entries = [e for e in entries if not state.get(e['id'], {}).get('deleted')]
     ids = request.getIds()
