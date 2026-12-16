@@ -22,7 +22,32 @@ MUSIC_DETAILS = {'comment': 'setComment', 'lyrics': 'setLyrics', 'rating': 'setR
                  'dateadded': 'setDateAdded'}
 
 # Kodi's media type of a value item; people and years have none
-VALUE_TYPES = {'genre': 'genre', 'studio': 'studio', 'country': 'country', 'tag': 'tag'}
+VALUE_TYPES = {'tag': 'tag'}
+# The category types the entries carry, given as categories
+CATEGORY_TYPES = ('genre', 'studio', 'country')
+# TMDB's ids of genres, as external ids of the genre categories
+TMDB_GENRES = {'Drama': '18', 'Comedy': '35', 'Action': '28', 'Documentary': '99',
+               'Thriller': '53', 'Animation': '16'}
+
+
+def _kind_of(reference):
+    """The kind of a parent: a category type for a category value, else its type."""
+    kind = reference.getType()
+    return reference.getCategoryType() if kind == 'category' else kind
+
+
+def _category(category_type, label, value_id):
+    category = kodilibrary.Category(category_type, label)
+    category.setId(value_id)
+    if category_type == 'genre' and label in TMDB_GENRES:
+        category.setExternalIds({'tmdb': TMDB_GENRES[label]})
+    return category
+
+
+def _add_categories(item, entry, category_types=CATEGORY_TYPES):
+    for category_type in category_types:
+        for value in entry.get(VALUE_FIELDS[category_type], []):
+            item.addCategory(_category(category_type, value, slug(value)))
 
 
 def _entries(data, media_type):
@@ -152,7 +177,7 @@ def _values(entries, kind, role, sets, label_type=''):
                 add(entry['set'], sets[entry['set']], 'set')
         elif kind in VALUE_FIELDS:
             for value in entry.get(VALUE_FIELDS[kind], []):
-                add(slug(value), value, VALUE_TYPES[kind])
+                add(slug(value), value, VALUE_TYPES.get(kind, ''))
         for value_id in seen:
             totals[value_id] = totals.get(value_id, 0) + 1
     return sorted(((i, label, t, None if kind == 'role' else totals[i])
@@ -169,11 +194,9 @@ def _video_item(entry, media_type, state, details=(), labelled=None):
         tag.setSortTitle(entry['sorttitle'])
     if entry.get('year'):
         tag.setYear(entry['year'])
-    tag.setGenres(entry.get('genres', []))
+    _add_categories(item, entry)
     tag.setDirectors(entry.get('directors', []))
     tag.setWriters(entry.get('writers', []))
-    tag.setStudios(entry.get('studios', []))
-    tag.setCountries(entry.get('countries', []))
     tag.setTags(entry.get('tags', []))
     roles = entry.get('roles', {})
     tag.setCast([xbmc.Actor(name, roles.get(name, '')) for name in entry.get('cast', [])])
@@ -306,7 +329,7 @@ def _music_item(entry, media_type, state, details=()):
         tag.setArtist(' / '.join(entry.get('artists', [])))
         tag.setAlbumArtist(' / '.join(entry.get('albumartists', entry.get('artists', []))))
         tag.setAlbum(entry.get('album') or label)
-    tag.setGenres(entry.get('genres', []))
+    _add_categories(item, entry, ('genre',))
     if entry.get('year'):
         tag.setYear(entry['year'])
     if entry.get('track'):
@@ -368,6 +391,12 @@ def _value_item(value_id, label, media_type, details=None):
 def answer(data, request, state):
     """Adds the request's items to it, or refuses it. Returns a short description for the log."""
     kind = request.getKind()
+    categories = kind == 'category'
+    if categories:
+        kind = request.getCategoryType()
+        if kind not in CATEGORY_TYPES:
+            request.refuse()
+            return f'refused: category type "{kind}"'
     of = request.getMediaType()
     role = request.getRole()
     parent = request.getParent()
@@ -419,7 +448,7 @@ def answer(data, request, state):
             # The people credited on an item
             entries = [e for e in _entries(data, parent.getType()) if e['id'] == parent.getId()]
         elif parent:
-            entries = _with_value(entries, parent.getType(), parent.getId(),
+            entries = _with_value(entries, _kind_of(parent), parent.getId(),
                                   role=parent.getRole(), label_type=parent.getLabelType())
     entries = query.filter(entries)
     entries = [e for e in entries if not state.get(e['id'], {}).get('deleted')]
@@ -452,6 +481,13 @@ def answer(data, request, state):
         end = request.getEnd()
         values = values[request.getStart():end if end >= 0 else None]
         totals = 'total' in request.getDetails()
+        if categories:
+            for value_id, label, _, total in values:
+                category = _category(kind, label, value_id)
+                if totals:
+                    category.setTotal(total)
+                request.addCategory(category)
+            return f'{len(values)} {kind} categories'
         items = []
         for value_id, label, media_type, total in values:
             item = _value_item(value_id, label, media_type,
