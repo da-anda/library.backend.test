@@ -36,6 +36,19 @@ def _kind_of(reference):
     return reference.getCategoryType() if kind == 'category' else kind
 
 
+def _value_id_of(parent):
+    """The id of a parent value: its own, or for a value merged from several backends the one its
+    TMDB id or its text names."""
+    if parent.getId() or parent.getType() != 'category':
+        return parent.getId()
+    tmdb = parent.getExternalIds().get('tmdb')
+    if parent.getCategoryType() == 'genre' and tmdb:
+        known = next((name for name, i in TMDB_GENRES.items() if i == tmdb), None)
+        if known:
+            return slug(known)
+    return slug(parent.getValue())
+
+
 def _category(category_type, label, value_id):
     category = kodilibrary.Category(category_type, label)
     category.setId(value_id)
@@ -121,8 +134,10 @@ def _with_value(entries, kind, value_id, role='', label_type=''):
         return [e for e in entries if value_id in e.get('roles', [])]
     if kind == 'set':
         return [e for e in entries if e.get('set') == value_id]
+    # A value merged from several backends comes by its text
     field = VALUE_FIELDS.get(kind)
-    return [e for e in entries if field and any(slug(v) == value_id for v in e.get(field, []))]
+    return [e for e in entries
+            if field and any(slug(v) == slug(value_id) for v in e.get(field, []))]
 
 
 def _children(data, parent_type, parent_id):
@@ -448,7 +463,7 @@ def answer(data, request, state):
             # The people credited on an item
             entries = [e for e in _entries(data, parent.getType()) if e['id'] == parent.getId()]
         elif parent:
-            entries = _with_value(entries, _kind_of(parent), parent.getId(),
+            entries = _with_value(entries, _kind_of(parent), _value_id_of(parent),
                                   role=parent.getRole(), label_type=parent.getLabelType())
     entries = query.filter(entries)
     entries = [e for e in entries if not state.get(e['id'], {}).get('deleted')]
