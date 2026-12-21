@@ -38,6 +38,11 @@ Video entries may also have "plot", "outline", "tagline", "mpaa", "premiered", "
 "hdrtype"}, "audio": [{"channels", "codec", "language"}], "subtitles": ["<language>"]}), sent
 only when a request asks for stream details. "properties" are item properties as the music info dialog reads them
 ("Album_Label", "Artist_Born", ...).
+
+Movies, TV shows, music videos and albums may have "extras": [{"id", "title", "type" (the related
+type, "extra" if none), "plot", "duration", "source", "extras" (an extras folder's own)}], in the
+order they are shown, and "related": [{"type", "to": "<media type>/<id>"}]. A link is given once;
+the other item has it as the inverse type (INVERSE), as a server derives it.
 """
 import copy
 import json
@@ -45,6 +50,10 @@ import os
 import random
 
 MEDIA_TYPES = ('movies', 'tvshows', 'musicvideos', 'music')
+
+# The type of a link seen from its other item; a type not named here is the same from both
+INVERSE = {'sequel': 'prequel', 'prequel': 'sequel', 'soundtrack': 'soundtrackof',
+           'soundtrackof': 'soundtrack', 'spinoff': 'spunofffrom', 'spunofffrom': 'spinoff'}
 
 
 def slug(name):
@@ -173,6 +182,31 @@ class Dataset:
                                                                  else None))
                        for a in self.albums]
 
+        # Extras by their id, also those in folders; and every item's links, from both of its ends
+        self.extras = {}
+
+        def index(extras):
+            for extra in extras:
+                self.extras[extra['id']] = extra
+                index(extra.get('extras', []))
+
+        self.links = {}
+        linked = (('movie', self.movies), ('tvshow', self.tvshows),
+                  ('musicvideo', self.musicvideos), ('album', self.albums))
+        for media_type, entries in linked:
+            for entry in entries:
+                index(entry.get('extras', []))
+                for link in entry.get('related', []):
+                    target_type, target_id = link['to'].split('/', 1)
+                    self.links.setdefault((media_type, entry['id']), []).append(
+                        (link['type'], target_type, target_id))
+                    self.links.setdefault((target_type, target_id), []).append(
+                        (INVERSE.get(link['type'], link['type']), media_type, entry['id']))
+
+    def related_of(self, media_type, item_id):
+        """An item's links as (related type, media type, id), named from the item."""
+        return self.links.get((media_type, item_id), [])
+
     def _with_progress(self, show):
         """A show with what Kodi derives from its episodes: counts, watched, in progress."""
         episodes = [e for e in self.episodes if e['show'] == show['id']]
@@ -219,6 +253,7 @@ class Dataset:
         view.songs = [changed(e) for e in self.songs]
         view.albums = [changed(e) for e in self.albums]
         view.seasons = [changed(e) for e in self.seasons]
+        view.extras = {i: changed(e) for i, e in self.extras.items()}
         view.tvshows = [view._with_progress(show) for show in self.tvshows]
         return view
 

@@ -102,7 +102,8 @@ class Backend(kodilibrary.Backend):
         parent = request.getParent()
         saved = state.load(STATE)
         result = answer(self.data.with_state(saved), request, saved)
-        log(f'list {request.getKind()} of {request.getMediaType()}, parent '
+        log(f'list {request.getKind()} of {request.getMediaType()}, '
+            f'relation {request.getRelation()!r} {request.getRelatedType()!r}, parent '
             f'{parent.getType() + "/" + parent.getId() if parent else None}, '
             f'query {request.getQuery()!r}, sort {request.getSort().getField()!r}, '
             f'page {request.getStart()}..{request.getEnd()}, ids {request.getIds()}, '
@@ -121,7 +122,15 @@ class Backend(kodilibrary.Backend):
 
     def resolveSource(self, request):
         reference = request.getReference()
-        setting = 'audiofile' if reference.getType() == 'song' else 'videofile'
+        # An extra plays the file of its media, which its MIME type tells
+        mimetype = self.data.extras.get(reference.getId(), {}).get('source', {}).get('mimetype', '') \
+            if reference.getType() == 'extra' else ''
+        if mimetype.startswith('image/'):
+            log(f'resolve {reference.getType()}/{reference.getId()}: no file for {mimetype}',
+                xbmc.LOGWARNING)
+            return
+        audio = reference.getType() == 'song' or mimetype.startswith('audio/')
+        setting = 'audiofile' if audio else 'videofile'
         url = xbmcaddon.Addon().getSetting(setting)
         if not url:
             log(f'resolve {reference.getType()}/{reference.getId()}: no file set ({setting})',

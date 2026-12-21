@@ -390,6 +390,77 @@ def _apply_state(item, media_type, entry, state):
         item.setArt(art)
 
 
+def _add_hints(item, data, entry, media_type):
+    """Whether an item has extras and related items, as a server tells with every listing."""
+    if entry.get('extras'):
+        item.setHasExtras(True)
+    if data.related_of(media_type, entry['id']):
+        item.setHasRelated(True)
+
+
+def _extra_item(extra, state):
+    """An extra, or a folder of extras if it has extras of its own; whatever its media, which its
+    source's MIME type tells."""
+    folder = bool(extra.get('extras'))
+    item = kodilibrary.Item(extra['id'], 'extrafolder' if folder else 'extra')
+    item.setLabel(extra['title'])
+    tag = item.getVideoInfoTag()
+    tag.setTitle(extra['title'])
+    if extra.get('plot'):
+        tag.setPlot(extra['plot'])
+    if extra.get('duration'):
+        tag.setDuration(extra['duration'])
+    tag.setPlaycount(extra.get('playcount', 0))
+    if extra.get('resume'):
+        tag.setResumePoint(*extra['resume'])
+    if not folder:
+        _add_source(item, extra)
+    _apply_state(item, 'extra', extra, state)
+    return item
+
+
+def _entry_item(data, media_type, entry, state, details=()):
+    """An item of the library, of a media type, with its hints."""
+    music = media_type in MUSIC_TYPES
+    item = (_music_item if music else _video_item)(entry, media_type, state, details)
+    _add_hints(item, data, entry, media_type)
+    return item
+
+
+def _answer_relation(data, request, parent, relation, state):
+    """An item's extras or related items, each with its related type named from the item."""
+    if not parent or parent.getType() not in ITEM_TYPES:
+        request.refuse()
+        return f'refused: {relation} of {parent.getType() if parent else "nothing"}'
+    wanted = request.getRelatedType()
+    if relation == 'extra':
+        entry = next((e for e in _entries(data, parent.getType()) if e['id'] == parent.getId()),
+                     None)
+        extras = [data.extras[x['id']] for x in (entry or {}).get('extras', [])]
+        count = 0
+        for position, extra in enumerate(extras):
+            related_type = extra.get('type', 'extra')
+            if wanted and related_type != wanted:
+                continue
+            item = _extra_item(extra, state)
+            item.setRelatedType(related_type, position)
+            request.addItem(item)
+            count += 1
+        return f'{count} extras'
+    count = 0
+    for related_type, media_type, item_id in data.related_of(parent.getType(), parent.getId()):
+        if wanted and related_type != wanted:
+            continue
+        entry = next((e for e in _entries(data, media_type) if e['id'] == item_id), None)
+        if not entry:
+            continue
+        item = _entry_item(data, media_type, entry, state)
+        item.setRelatedType(related_type)
+        request.addItem(item)
+        count += 1
+    return f'{count} related items'
+
+
 def _value_item(value_id, label, media_type, details=None):
     item = kodilibrary.Item(value_id, media_type)
     item.setLabel(label)
@@ -415,6 +486,16 @@ def answer(data, request, state):
     of = request.getMediaType()
     role = request.getRole()
     parent = request.getParent()
+    relation = request.getRelation()
+    if relation:
+        return _answer_relation(data, request, parent, relation, state)
+    if parent and parent.getType() == 'extrafolder':
+        # A folder's extras and folders, in their order
+        folder = data.extras.get(parent.getId(), {})
+        children = [data.extras[x['id']] for x in folder.get('extras', [])]
+        for child in children:
+            request.addItem(_extra_item(child, state))
+        return f'{len(children)} extras of a folder'
     try:
         query = Query(request.getQuery())
     except Unsupported as e:
@@ -488,6 +569,8 @@ def answer(data, request, state):
             labelled = (parent.getLabelType(), parent.getId()) \
                 if parent and parent.getType() == 'variant' else None
             items = [_video_item(e, kind, state, details, labelled) for e in entries]
+        for item, entry in zip(items, entries):
+            _add_hints(item, data, entry, kind)
     elif kind in ('genre', 'studio', 'country', 'tag', 'year', 'person', 'set', 'role', 'variant'):
         values = _values(entries, kind, role, data.sets, request.getLabelType())
         request.setTotal(len(values))
@@ -537,12 +620,14 @@ def item_of(data, media_type, item_id, state, details=()):
         item = _value_item(item_id, data.sets[item_id], 'set', data.set_details.get(item_id))
         _apply_state(item, 'set', {'id': item_id}, state)
         return item
+    if media_type in ('extra', 'extrafolder'):
+        extra = data.extras.get(item_id)
+        return _extra_item(extra, state) if extra else None
     if media_type not in ITEM_TYPES or state.get(item_id, {}).get('deleted'):
         return None
     for entry in _entries(data, media_type):
         if entry['id'] == item_id:
-            music = media_type in ('artist', 'album', 'song')
-            return (_music_item if music else _video_item)(entry, media_type, state, details)
+            return _entry_item(data, media_type, entry, state, details)
         # A variant, asked by its own id (a favourite, or to resolve it)
         for variant in entry.get('variants', []):
             if variant['id'] == item_id:
