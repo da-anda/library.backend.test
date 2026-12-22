@@ -12,14 +12,24 @@ ITEM_TYPES = ('movie', 'tvshow', 'season', 'episode', 'musicvideo', 'artist', 'a
 VALUE_FIELDS = {'genre': 'genres', 'studio': 'studios', 'country': 'countries', 'tag': 'tags'}
 ROLE_FIELDS = {'actor': 'cast', 'director': 'directors', 'writer': 'writers',
                'artist': 'artists'}
-# Fields of an entry and the info tag setters they go to, beyond those every item has
-VIDEO_DETAILS = {'plot': 'setPlot', 'outline': 'setPlotOutline', 'tagline': 'setTagLine',
-                 'mpaa': 'setMpaa', 'premiered': 'setPremiered',
-                 'originaltitle': 'setOriginalTitle', 'status': 'setTvShowStatus',
-                 'trailer': 'setTrailer'}
-MUSIC_DETAILS = {'comment': 'setComment', 'lyrics': 'setLyrics', 'rating': 'setRating',
-                 'releasedate': 'setReleaseDate', 'disc': 'setDisc',
-                 'dateadded': 'setDateAdded'}
+# Fields of an entry only its type has, and the setters of its type metadata they go to
+TYPE_DETAILS = {
+    'movie': ('getMovie', {'tagline': 'setTagline',
+                           'outline': 'setOutline', 'trailer': 'setTrailer'}),
+    'tvshow': ('getTvShow', {'tagline': 'setTagline', 'status': 'setStatus'}),
+    'musicvideo': ('getMusicVideo', {'album': 'setAlbum'}),
+    'song': ('getSong', {'comment': 'setComment', 'lyrics': 'setLyrics'}),
+}
+# The music info dialog's properties of a preset ("properties"), and where they go now: a setter
+# of the item, of a person, or a category type
+ARTIST_PROPERTIES = {'Artist_Description': 'setDescription', 'Artist_Sortname': 'setSortTitle',
+                     'Artist_Formed': 'setBegan', 'Artist_Born': 'setBegan',
+                     'Artist_Disbanded': 'setEnded', 'Artist_Died': 'setEnded'}
+PERSON_PROPERTIES = {'Artist_Type': 'setKind', 'Artist_Gender': 'setGender',
+                     'Artist_Disambiguation': 'setDisambiguation'}
+PROPERTY_CATEGORIES = {'Album_Mood': 'mood', 'Album_Style': 'style', 'Album_Theme': 'theme',
+                       'Album_Label': 'recordlabel',
+                       'Artist_Mood': 'mood', 'Artist_Style': 'style'}
 
 # Kodi's media type of a value item; people and years have none
 VALUE_TYPES = {'tag': 'tag'}
@@ -113,8 +123,23 @@ def _credited(data, entries, media_type, person, role):
 def _person_item(artist):
     """An artist as the person it is to Kodi: credited on music in roles."""
     item = kodilibrary.Item(artist['id'], 'person')
-    item.setLabel(artist['name'])
+    item.setTitle(artist['name'])
+    _add_artist_details(item, artist)
     return item
+
+
+def _add_artist_details(item, artist):
+    """What the music info dialog shows of an artist, from the preset's "properties"."""
+    for name, value in artist.get('properties', {}).items():
+        if name in ARTIST_PROPERTIES:
+            getattr(item, ARTIST_PROPERTIES[name])(value)
+        elif name in PERSON_PROPERTIES:
+            getattr(item.getPerson(), PERSON_PROPERTIES[name])(value.lower())
+        elif name == 'Artist_Instrument':
+            item.getPerson().setInstruments([i.strip() for i in value.split('/')])
+        elif name in PROPERTY_CATEGORIES:
+            for each in value.split('/'):
+                item.addCategory(kodilibrary.Category(PROPERTY_CATEGORIES[name], each.strip()))
 
 
 def _labelled(entry, label_type, label):
@@ -201,59 +226,39 @@ def _values(entries, kind, role, sets, label_type=''):
 
 def _video_item(entry, media_type, state, details=(), labelled=None):
     item = kodilibrary.Item(entry['id'], media_type)
-    title = entry.get('title') or f'Season {entry.get("season")}'
-    item.setLabel(title)
-    tag = item.getVideoInfoTag()
-    tag.setTitle(title)
+    item.setTitle(entry.get('title') or f'Season {entry.get("season")}')
     if entry.get('sorttitle'):
-        tag.setSortTitle(entry['sorttitle'])
-    if entry.get('year'):
-        tag.setYear(entry['year'])
+        item.setSortTitle(entry['sorttitle'])
+    if entry.get('originaltitle'):
+        item.setOriginalTitle(entry['originaltitle'])
+    if entry.get('plot'):
+        item.setDescription(entry['plot'])
+    began = entry.get('premiered') or entry.get('firstaired') or \
+        (str(entry['year']) if entry.get('year') else '')
+    if began:
+        item.setBegan(began)
     _add_categories(item, entry)
-    tag.setDirectors(entry.get('directors', []))
-    tag.setWriters(entry.get('writers', []))
-    tag.setTags(entry.get('tags', []))
-    roles = entry.get('roles', {})
-    tag.setCast([xbmc.Actor(name, roles.get(name, '')) for name in entry.get('cast', [])])
-    if entry.get('setname'):
-        tag.setSet(entry['setname'])
-    if entry.get('artists'):
-        tag.setArtists(entry['artists'])
-    if entry.get('album'):
-        tag.setAlbum(entry['album'])
-    if entry.get('tvshow'):
-        tag.setTvShowTitle(entry['tvshow'])
-    if 'season' in entry:
-        tag.setSeason(entry['season'])
-    if 'episode' in entry:
-        tag.setEpisode(entry['episode'])
-    if entry.get('firstaired'):
-        tag.setFirstAired(entry['firstaired'])
+    item.setTags(entry.get('tags', []))
+    _add_people(item, entry)
+    _add_holders(item, entry, media_type)
+    _add_type_details(item, entry, media_type)
     if entry.get('duration'):
-        tag.setDuration(entry['duration'])
+        item.setDuration(entry['duration'])
     if entry.get('rating'):
-        tag.setRating(entry['rating'], entry.get('votes', 0), 'default', True)
-    for field, setter in VIDEO_DETAILS.items():
-        if entry.get(field):
-            getattr(tag, setter)(entry[field])
+        item.setRating('default', entry['rating'], entry.get('votes', 0), True)
     if entry.get('uniqueids'):
-        tag.setUniqueIDs(entry['uniqueids'], next(iter(entry['uniqueids'])))
         item.setExternalIds(entry['uniqueids'])
     if 'streamdetails' in details:
-        _add_streams(tag, entry)
+        _add_streams(item, entry)
     if entry.get('dateadded'):
-        tag.setDateAdded(entry['dateadded'])
-    if entry.get('lastplayed'):
-        tag.setLastPlayed(entry['lastplayed'])
-    tag.setPlaycount(entry.get('playcount', 0))
-    if entry.get('resume'):
-        tag.setResumePoint(*entry['resume'])
+        item.setAdded(entry['dateadded'])
+    _set_progress(item, entry)
     if entry.get('userrating'):
-        tag.setUserRating(entry['userrating'])
+        item.setUserRating(entry['userrating'])
     if media_type in PLAYABLE:
         _add_source(item, entry)
     if entry.get('variants'):
-        item.setHasVariants(True)
+        item.setHasLinks('variant')
         if 'variants' in details:
             # Below a variant label (type, label), only the variants labelled so
             variants = _labelled(entry, *labelled) if labelled else entry['variants']
@@ -263,11 +268,53 @@ def _video_item(entry, media_type, state, details=(), labelled=None):
         # Seasons are watched through their episodes, but not rated
         item.setCapabilities(['playstate', 'chooseart', 'refresh'])
     if media_type == 'tvshow':
-        item.setProperty('TotalEpisodes', str(entry['numepisodes']))
-        item.setProperty('WatchedEpisodes', str(entry['numwatched']))
-        item.setProperty('UnWatchedEpisodes', str(entry['numepisodes'] - entry['numwatched']))
+        item.setHasLinks('item', entry['numepisodes'], entry['numwatched'])
     _apply_state(item, media_type, entry, state)
     return item
+
+
+def _add_people(item, entry):
+    """The people credited on a video, by the role of the field naming them."""
+    roles = entry.get('roles', {})
+    for role, field in ROLE_FIELDS.items():
+        for order, name in enumerate(entry.get(field, [])):
+            person = kodilibrary.PersonLink(slug(name), name, role)
+            if role == 'actor':
+                person.setCharacter(roles.get(name, ''))
+                person.setOrder(order)
+            item.addPerson(person)
+
+
+def _add_holders(item, entry, media_type):
+    """The items holding an entry, with its position below them."""
+    if media_type == 'episode':
+        item.addHolder('season', entry['seasonid'], '', entry.get('episode', -1),
+                       entry.get('season', -1))
+        item.addHolder('tvshow', entry['show'], entry.get('tvshow', ''))
+    elif media_type == 'season':
+        item.addHolder('tvshow', entry['show'], entry.get('tvshow', ''), entry.get('season', -1))
+    elif media_type == 'movie' and entry.get('set'):
+        item.addHolder('set', entry['set'], entry.get('setname', ''))
+    elif media_type == 'song':
+        item.addHolder('album', entry['albumid'], entry.get('album', ''), entry.get('track', -1),
+                       entry.get('disc', -1))
+
+
+def _add_type_details(item, entry, media_type):
+    if entry.get('mpaa'):
+        item.addContentRating(entry['mpaa'])
+    getter, fields = TYPE_DETAILS.get(media_type, ('', {}))
+    if not any(entry.get(field) for field in fields):
+        return
+    details = getattr(item, getter)()
+    for field, setter in fields.items():
+        if entry.get(field):
+            getattr(details, setter)(entry[field])
+
+
+def _set_progress(item, entry):
+    position, length = entry.get('resume') or (0, 0)
+    item.setProgress(entry.get('playcount', 0), entry.get('lastplayed', ''), position, length)
 
 
 # The types Kodi plays; the others are browsed
@@ -285,16 +332,11 @@ def _variant_item(entry, variant, media_type, state, details=()):
     item.setLabels(variant.get('labels', {}))
     item.setDefaultVariant(bool(variant.get('default')))
     own = entry if variant['id'] == entry['id'] else variant
-    tag = item.getVideoInfoTag()
     if variant.get('duration'):
-        tag.setDuration(variant['duration'])
+        item.setDuration(variant['duration'])
     if 'streamdetails' in details and variant.get('streams'):
-        _add_streams(tag, variant)
-    if own.get('lastplayed'):
-        tag.setLastPlayed(own['lastplayed'])
-    tag.setPlaycount(own.get('playcount', 0))
-    if own.get('resume'):
-        tag.setResumePoint(*own['resume'])
+        _add_streams(item, variant)
+    _set_progress(item, own)
     _add_source(item, variant)
     _apply_state(item, media_type, variant, state)
     return item
@@ -317,52 +359,63 @@ def _add_source(item, entry):
                                       source.get('mimetype', '')))
 
 
-def _add_streams(tag, entry):
+def _add_streams(item, entry):
     """The entry's streams, as a server sends them when asked for stream details."""
     streams = entry.get('streams', {})
     if streams.get('video'):
         video = streams['video']
-        tag.addVideoStream(xbmc.VideoStreamDetail(
+        item.addVideoStream(xbmc.VideoStreamDetail(
             video.get('width', 0), video.get('height', 0), video.get('aspect', 0.0),
             entry.get('duration', 0), video.get('codec', ''), '', '', video.get('hdrtype', '')))
     for audio in streams.get('audio', []):
-        tag.addAudioStream(xbmc.AudioStreamDetail(audio.get('channels', -1), audio.get('codec', ''),
+        item.addAudioStream(xbmc.AudioStreamDetail(audio.get('channels', -1), audio.get('codec', ''),
                                                   audio.get('language', '')))
     for language in streams.get('subtitles', []):
-        tag.addSubtitleStream(xbmc.SubtitleStreamDetail(language))
+        item.addSubtitleStream(xbmc.SubtitleStreamDetail(language))
 
 
 def _music_item(entry, media_type, state, details=()):
     item = kodilibrary.Item(entry['id'], media_type)
-    label = entry.get('title') or entry.get('name', '')
-    item.setLabel(label)
-    tag = item.getMusicInfoTag()
+    item.setTitle(entry.get('title') or entry.get('name', ''))
     if media_type == 'artist':
-        tag.setArtist(label)
+        _add_artist_details(item, entry)
+    elif media_type == 'album':
+        if entry.get('artist'):
+            item.addPerson(kodilibrary.PersonLink(entry['artist'], entry['artists'][0],
+                                                  'albumartist'))
+        properties = entry.get('properties', {})
+        for name, value in properties.items():
+            if name in PROPERTY_CATEGORIES:
+                for each in value.split('/'):
+                    item.addCategory(kodilibrary.Category(PROPERTY_CATEGORIES[name], each.strip()))
+            elif name == 'Album_Rating' and not entry.get('rating'):
+                item.setRating('default', float(value), int(properties.get('Album_Votes', 0)),
+                               True)
+            elif name == 'Album_ReleaseType':
+                item.getAlbum().setAlbumType(value)
     else:
-        tag.setTitle(label)
-        tag.setArtist(' / '.join(entry.get('artists', [])))
-        tag.setAlbumArtist(' / '.join(entry.get('albumartists', entry.get('artists', []))))
-        tag.setAlbum(entry.get('album') or label)
+        for artist_id, name in zip(entry.get('artistids', []), entry.get('artists', [])):
+            item.addPerson(kodilibrary.PersonLink(artist_id, name, 'artist'))
+        if entry.get('artistid'):
+            item.addPerson(kodilibrary.PersonLink(entry['artistid'], entry['albumartists'][0],
+                                                  'albumartist'))
     _add_categories(item, entry, ('genre',))
-    if entry.get('year'):
-        tag.setYear(entry['year'])
-    if entry.get('track'):
-        tag.setTrack(entry['track'])
+    began = entry.get('releasedate') or (str(entry['year']) if entry.get('year') else '')
+    if began:
+        item.setBegan(began)
+    _add_holders(item, entry, media_type)
+    _add_type_details(item, entry, media_type)
     if entry.get('duration'):
-        tag.setDuration(entry['duration'])
-    if entry.get('lastplayed'):
-        tag.setLastPlayed(entry['lastplayed'])
-    tag.setPlayCount(entry.get('playcount', 0))
+        item.setDuration(entry['duration'])
+    if entry.get('rating'):
+        item.setRating('default', entry['rating'], entry.get('votes', 0), True)
+    if entry.get('dateadded'):
+        item.setAdded(entry['dateadded'])
+    _set_progress(item, entry)
     if entry.get('userrating'):
-        tag.setUserRating(entry['userrating'])
+        item.setUserRating(entry['userrating'])
     if entry.get('review'):
-        item.setProperty('Album_Description', entry['review'])
-    for field, setter in MUSIC_DETAILS.items():
-        if entry.get(field):
-            getattr(tag, setter)(entry[field])
-    for name, value in entry.get('properties', {}).items():
-        item.setProperty(name, value)
+        item.setDescription(entry['review'])
     if media_type in PLAYABLE:
         _add_source(item, entry)
     _apply_state(item, media_type, entry, state)
@@ -393,9 +446,9 @@ def _apply_state(item, media_type, entry, state):
 def _add_hints(item, data, entry, media_type):
     """Whether an item has extras and related items, as a server tells with every listing."""
     if entry.get('extras'):
-        item.setHasExtras(True)
+        item.setHasLinks('extra')
     if data.related_of(media_type, entry['id']):
-        item.setHasRelated(True)
+        item.setHasLinks('related')
 
 
 def _extra_item(extra, state):
@@ -403,16 +456,12 @@ def _extra_item(extra, state):
     source's MIME type tells."""
     folder = bool(extra.get('extras'))
     item = kodilibrary.Item(extra['id'], 'extrafolder' if folder else 'extra')
-    item.setLabel(extra['title'])
-    tag = item.getVideoInfoTag()
-    tag.setTitle(extra['title'])
+    item.setTitle(extra['title'])
     if extra.get('plot'):
-        tag.setPlot(extra['plot'])
+        item.setDescription(extra['plot'])
     if extra.get('duration'):
-        tag.setDuration(extra['duration'])
-    tag.setPlaycount(extra.get('playcount', 0))
-    if extra.get('resume'):
-        tag.setResumePoint(*extra['resume'])
+        item.setDuration(extra['duration'])
+    _set_progress(item, extra)
     if not folder:
         _add_source(item, extra)
     _apply_state(item, 'extra', extra, state)
@@ -442,9 +491,7 @@ def _answer_relation(data, request, parent, relation, state):
             related_type = extra.get('type', 'extra')
             if wanted and related_type != wanted:
                 continue
-            item = _extra_item(extra, state)
-            item.setRelatedType(related_type, position)
-            request.addItem(item)
+            request.addRelated(_extra_item(extra, state), related_type, position)
             count += 1
         return f'{count} extras'
     count = 0
@@ -454,23 +501,19 @@ def _answer_relation(data, request, parent, relation, state):
         entry = next((e for e in _entries(data, media_type) if e['id'] == item_id), None)
         if not entry:
             continue
-        item = _entry_item(data, media_type, entry, state)
-        item.setRelatedType(related_type)
-        request.addItem(item)
+        request.addRelated(_entry_item(data, media_type, entry, state), related_type)
         count += 1
     return f'{count} related items'
 
 
 def _value_item(value_id, label, media_type, details=None):
     item = kodilibrary.Item(value_id, media_type)
-    item.setLabel(label)
+    item.setTitle(label)
     # Sets and people are entries it keeps state for; genres, years, roles and the like aren't
     if media_type not in ('set', 'person'):
         item.setCapabilities([])
     if details and details.get('plot'):
-        tag = item.getVideoInfoTag()
-        tag.setTitle(label)
-        tag.setPlot(details['plot'])
+        item.setDescription(details['plot'])
     return item
 
 
@@ -613,7 +656,7 @@ def item_of(data, media_type, item_id, state, details=()):
                 for name in _people(entry, ''):
                     if slug(name) == item_id:
                         item = kodilibrary.Item(item_id, 'person')
-                        item.setLabel(name)
+                        item.setTitle(name)
                         return item
         return None
     if media_type == 'set' and item_id in data.sets:
