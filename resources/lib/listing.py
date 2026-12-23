@@ -266,7 +266,7 @@ def _video_item(entry, media_type, state, details=(), labelled=None):
                 item.addVariant(_variant_item(entry, variant, media_type, state, details))
     if media_type == 'season':
         # Seasons are watched through their episodes, but not rated
-        item.setCapabilities(['playstate', 'chooseart', 'refresh'])
+        item.setCapabilities(['progress', 'chooseart', 'refresh'])
     if media_type == 'tvshow':
         item.setHasLinks('item', entry['numepisodes'], entry['numwatched'])
     _apply_state(item, media_type, entry, state)

@@ -82,7 +82,7 @@ def aspects_of(changes):
     """What a change changes, named as the capabilities are."""
     aspects = []
     if changes.hasPlayCount() or changes.hasLastPlayed() or changes.hasResumePoint():
-        aspects.append('playstate')
+        aspects.append('progress')
     if changes.hasUserRating():
         aspects.append('userrating')
     if changes.getArtTypes():
