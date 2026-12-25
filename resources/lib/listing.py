@@ -113,6 +113,26 @@ def _credits(data, entry, media_type):
     return credits
 
 
+def _video_credits(entry, role):
+    """The people credited on a video, in a role or in any, once per role: by id, with their name,
+    role, the character an actor plays, and their order in the role."""
+    roles = entry.get('roles', {}) if isinstance(entry.get('roles'), dict) else {}
+    return [(slug(name), name, each, roles.get(name, '') if each == 'actor' else '', order)
+            for each, field in ROLE_FIELDS.items() if not role or each == role
+            for order, name in enumerate(entry.get(field, []))]
+
+
+def _music_credits(data, entry, media_type, role):
+    """The artists credited on an album or a song, in a role or in any, once per role, by id. The
+    artist of a song's album is credited on the song only if the song credits them otherwise not."""
+    credited = []
+    for artist, roles in _credits(data, entry, media_type).items():
+        if media_type == 'song' and len(roles) > 1:
+            roles = roles - {'albumartist'}
+        credited.extend((artist, each) for each in sorted(roles) if not role or each == role)
+    return credited
+
+
 def _credited(data, entries, media_type, person, role):
     """The albums or songs a person is credited on, in a role or in any."""
     return [e for e in entries
@@ -559,10 +579,15 @@ def answer(data, request, state):
             # The people credited on an album or a song
             entry = next((e for e in _entries(data, parent.getType())
                           if e['id'] == parent.getId()), None)
-            credits = _credits(data, entry, parent.getType()) if entry else {}
             by_id = {a['id']: a for a in data.artists}
-            artists = [by_id[i] for i, roles in credits.items()
-                       if i in by_id and (not role or role in roles)]
+            credited = [(by_id[i], each) for i, each in
+                        (_music_credits(data, entry, parent.getType(), role) if entry else [])
+                        if i in by_id]
+            orders = {}
+            for artist, each in credited:
+                orders[each] = orders.get(each, -1) + 1
+                request.addCredited(_person_item(artist), each, '', orders[each])
+            return f'{len(credited)} credits'
         elif role:
             artists = [a for a in artists if role in (r.lower() for r in a['roles'])]
         artists = query.filter(artists)
@@ -584,8 +609,13 @@ def answer(data, request, state):
     else:
         entries = _entries(data, of if of in ITEM_TYPES else kind)
         if parent and parent.getType() in ITEM_TYPES and kind == 'person':
-            # The people credited on an item
-            entries = [e for e in _entries(data, parent.getType()) if e['id'] == parent.getId()]
+            # The people credited on an item, once per role
+            entry = next((e for e in _entries(data, parent.getType())
+                          if e['id'] == parent.getId()), None)
+            credits = _video_credits(entry, request.getRole()) if entry else []
+            for person_id, name, each, character, order in credits:
+                request.addCredited(_value_item(person_id, name, 'person'), each, character, order)
+            return f'{len(credits)} credits'
         elif parent:
             entries = _with_value(entries, _kind_of(parent), _value_id_of(parent),
                                   role=parent.getRole(), label_type=parent.getLabelType())
@@ -640,6 +670,20 @@ def answer(data, request, state):
         request.refuse()
         return f'refused: unknown kind "{kind}"'
 
+    if parent and parent.getType() == 'person' and kind in ITEM_TYPES:
+        # A person's items, once per role the person has on each
+        person, role = parent.getId(), parent.getRole()
+        credited = 0
+        for item, entry in zip(items, entries):
+            credits = [(each, '', -1) for artist, each in
+                       _music_credits(data, entry, kind, role) if artist == person] \
+                if kind in MUSIC_TYPES else \
+                [(each, character, order) for person_id, _, each, character, order in
+                 _video_credits(entry, role) if person_id == person]
+            for each, character, order in credits:
+                request.addCredited(item, each, character, order)
+                credited += 1
+        return f'{credited} credits'
     for item in items:
         request.addItem(item)
     return f'{len(items)} items'
