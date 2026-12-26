@@ -140,11 +140,13 @@ def _credited(data, entries, media_type, person, role):
             (not role or role in _credits(data, e, media_type)[person])]
 
 
-def _person_item(artist):
-    """An artist as the person it is to Kodi: credited on music in roles."""
+def _person_item(artist, state):
+    """An artist as the person it is to Kodi: credited on music in roles, with what Kodi stored
+    of it, such as the art chosen for it."""
     item = kodilibrary.Item(artist['id'], 'person')
     item.setTitle(artist['name'])
     _add_artist_details(item, artist)
+    _apply_state(item, 'person', artist, state)
     return item
 
 
@@ -586,7 +588,7 @@ def answer(data, request, state):
             orders = {}
             for artist, each in credited:
                 orders[each] = orders.get(each, -1) + 1
-                request.addCredited(_person_item(artist), each, '', orders[each])
+                request.addCredited(_person_item(artist, state), each, '', orders[each])
             return f'{len(credited)} credits'
         elif role:
             artists = [a for a in artists if role in (r.lower() for r in a['roles'])]
@@ -595,7 +597,7 @@ def answer(data, request, state):
         request.setTotal(len(artists))
         artists = arrange(artists, '', False, request.getStart(), request.getEnd(), query.limit)
         for artist in artists:
-            request.addItem(_person_item(artist))
+            request.addItem(_person_item(artist, state))
         return f'{len(artists)} people'
     if music_of and parent and parent.getType() == 'person' and kind in ('album', 'song'):
         entries = _credited(data, _entries(data, kind), kind, parent.getId(), parent.getRole())
@@ -694,7 +696,7 @@ def item_of(data, media_type, item_id, state, details=()):
     if media_type == 'person':
         for artist in data.artists:
             if artist['id'] == item_id:
-                return _person_item(artist)
+                return _person_item(artist, state)
         for media in ('movie', 'tvshow', 'episode', 'musicvideo'):
             for entry in _entries(data, media):
                 for name in _people(entry, ''):
