@@ -723,5 +723,6 @@ def item_of(data, media_type, item_id, state, details=()):
                 item = _video_item(_variant_entry(entry, variant), media_type, state, details)
                 item.setLabels(variant.get('labels', {}))
                 item.setDefaultVariant(bool(variant.get('default')))
+                item.setVariantOf(entry['id'])
                 return item
     return None
