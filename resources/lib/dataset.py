@@ -225,7 +225,11 @@ class Dataset:
         if not state:
             return self
 
+        renamed = state.get('_renamed', {})
+
         def changed(entry):
+            if entry.get('id') in renamed:
+                entry = dict(entry, id=renamed[entry['id']])
             saved = state.get(entry['id'])
             if entry.get('variants'):
                 # Each variant has its play state; the default one shares its item's id

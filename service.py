@@ -168,6 +168,14 @@ class Backend(kodilibrary.Backend):
             log(f'refresh {reference.getType()}/{reference.getId()}: refused (setting)')
             raise RuntimeError('the test backend fails writes')
         # Nothing to look up offline: the item keeps its information
+        if xbmcaddon.Addon().getSettingBool('refreshnewid') and \
+                reference.getType() in ('movie', 'episode', 'musicvideo'):
+            saved = state.load(STATE)
+            new_id = state.rename(saved, reference.getId())
+            state.save(STATE, saved)
+            log(f'refresh {reference.getType()}/{reference.getId()}: now {new_id}')
+            self.notifyReplaced([(reference, kodilibrary.Reference(reference.getType(), new_id))])
+            return
         log(f'refresh {reference.getType()}/{reference.getId()}')
 
     def remove(self, reference):

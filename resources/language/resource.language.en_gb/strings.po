@@ -86,6 +86,14 @@ msgctxt "#30034"
 msgid "Reports the backend offline, as when its server can't be reached; Kodi shows it unavailable and asks it nothing."
 msgstr ""
 
+msgctxt "#30035"
+msgid "Refresh gives a new id"
+msgstr ""
+
+msgctxt "#30036"
+msgid "A refreshed movie, episode or music video gets a new id, as when a server stores it again, and is reported as replaced. Its related items stay with the old id."
+msgstr ""
+
 msgctxt "#30040"
 msgid "Playback"
 msgstr ""

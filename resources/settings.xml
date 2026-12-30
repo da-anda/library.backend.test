@@ -68,6 +68,11 @@
           <default>false</default>
           <control type="toggle"/>
         </setting>
+        <setting id="refreshnewid" type="boolean" label="30035" help="30036">
+          <level>0</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
       </group>
     </category>
     <category id="playback" label="30040">

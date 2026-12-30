@@ -17,6 +17,23 @@ def save(path, state):
         json.dump(state, f, indent=1)
 
 
+# The ids items have now, by the id the dataset gives them
+RENAMED = '_renamed'
+
+
+def rename(state, item_id):
+    """Gives an item a new id, as a server storing a refreshed item again does; what Kodi stored
+    for it moves along. Returns the new id."""
+    renamed = state.setdefault(RENAMED, {})
+    original = next((o for o, current in renamed.items() if current == item_id), item_id)
+    count = int(item_id.rsplit('~', 1)[1]) + 1 if '~' in item_id else 1
+    new_id = f'{original}~{count}'
+    renamed[original] = new_id
+    if item_id in state:
+        state[new_id] = state.pop(item_id)
+    return new_id
+
+
 def record(state, item_id, changes, upload):
     """Adds what changed of an item (a kodilibrary.ItemChanges) to the state. upload(item_id,
     art_type, path) stores an image file the user chose and returns where it went. Returns what it
