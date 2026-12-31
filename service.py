@@ -156,6 +156,18 @@ class Backend(kodilibrary.Backend):
             log(f'update {reference.getType()}/{reference.getId()}: refused (setting)')
             raise RuntimeError('the test backend fails writes')
         saved = state.load(STATE)
+        if reference.getType() in ('tvshow', 'season'):
+            # Declared in addon.xml as holders it marks as a whole
+            field = 'show' if reference.getType() == 'tvshow' else 'seasonid'
+            episodes = [e for e in self.data.with_state(saved).episodes
+                        if e[field] == reference.getId()]
+            marked = state.mark(saved, episodes, changes)
+            state.save(STATE, saved)
+            log(f'update {reference.getType()}/{reference.getId()}: marked '
+                f'{"watched" if changes.getPlayCount() > 0 else "unwatched"} {marked}')
+            self.notifyChanged([reference] + [kodilibrary.Reference('episode', e) for e in marked],
+                               aspects_of(changes))
+            return
         recorded = state.record(saved, reference.getId(), changes, upload)
         state.save(STATE, saved)
         log(f'update {reference.getType()}/{reference.getId()}: {recorded}')

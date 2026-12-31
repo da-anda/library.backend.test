@@ -34,6 +34,22 @@ def rename(state, item_id):
     return new_id
 
 
+def mark(state, entries, changes):
+    """Marks the entries a holder holds (with the state applied) watched or unwatched, as a server
+    marking a whole series does: marked watched, only unwatched ones get a play count; every resume
+    point is cleared. Returns the ids of the entries."""
+    finished = changes.getPlayCount() > 0
+    last_played = changes.getLastPlayed()[:19].replace('T', ' ') if changes.hasLastPlayed() else ''
+    for entry in entries:
+        saved = state.setdefault(entry['id'], {})
+        if finished != (entry.get('playcount', 0) > 0):
+            saved['playcount'] = 1 if finished else 0
+            saved['lastplayed'] = last_played if finished else ''
+        saved['resume'] = 0
+        saved['total'] = 0
+    return [entry['id'] for entry in entries]
+
+
 def record(state, item_id, changes, upload):
     """Adds what changed of an item (a kodilibrary.ItemChanges) to the state. upload(item_id,
     art_type, path) stores an image file the user chose and returns where it went. Returns what it
