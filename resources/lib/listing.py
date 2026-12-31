@@ -528,6 +528,12 @@ def _answer_relation(data, request, parent, relation, state):
     return f'{count} related items'
 
 
+def _add_set_counts(item, data, set_id):
+    """How many movies a set has and how many of them are watched, as a server tells."""
+    movies = [m for m in data.movies if m.get('set') == set_id]
+    item.setHasLinks('item', len(movies), sum(1 for m in movies if m.get('playcount', 0) > 0))
+
+
 def _value_item(value_id, label, media_type, details=None):
     item = kodilibrary.Item(value_id, media_type)
     item.setTitle(label)
@@ -667,6 +673,8 @@ def answer(data, request, state):
                                data.set_details.get(value_id) if kind == 'set' else None)
             if totals and total is not None:
                 item.setTotal(total)
+            if kind == 'set':
+                _add_set_counts(item, data, value_id)
             items.append(item)
     else:
         request.refuse()
@@ -707,6 +715,7 @@ def item_of(data, media_type, item_id, state, details=()):
         return None
     if media_type == 'set' and item_id in data.sets:
         item = _value_item(item_id, data.sets[item_id], 'set', data.set_details.get(item_id))
+        _add_set_counts(item, data, item_id)
         _apply_state(item, 'set', {'id': item_id}, state)
         return item
     if media_type in ('extra', 'extrafolder'):
